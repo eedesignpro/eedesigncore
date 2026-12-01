@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.46.3] - 2026-12-01
+
+- The installed version is 0.46.3. Release 0.46.2 set `VERSION` but not `src/eedesigncore/_version.py`, so an install of tag v0.46.2 reports version 0.46.1, and a pin of `eedesigncore==0.46.2` cannot install it. Use 0.46.3. The code is the same as in 0.46.2.
+
 ## [0.46.2] - 2026-12-01
 
 - A test checks the license of every installed dependency: `tests/test_dependency_licenses.py` against the reviewed list `licenses/dependencies.toml`. It fails on a dependency that is not in the list, on a changed declared license, and on a license that limits use, such as METIS 4 in casadi. Copyleft licenses pass. Each entry names the upstream license read on 2026-12-01. The sdist now includes `licenses/`.
