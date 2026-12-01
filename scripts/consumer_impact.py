@@ -120,7 +120,9 @@ def _record(args: argparse.Namespace) -> int:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-    return 0
+    # The record is written either way, but a failed target is not a complete record of
+    # what the target runs, so the exit status says so.
+    return status
 
 
 # --- scopes ------------------------------------------------------------------------------
@@ -327,6 +329,11 @@ def _check(args: argparse.Namespace) -> int:
             for scope in sorted(py.get(rel, set()) & set(ran)):
                 hits.append(f"{rel}::{scope}")
         hits += [f"{p} (data file)" for p in usage.get("opened", []) if p in data]
+        if usage.get("exit_status", 0) != 0:
+            report["warnings"].append(
+                f"{usage_path}: its target exited with status {usage['exit_status']}, so the "
+                "record may miss code that a complete run reaches. Record it again."
+            )
         if usage.get("eedesigncore_version") != args.old.lstrip("v"):
             report["warnings"].append(
                 f"{usage_path}: recorded with eedesigncore {usage.get('eedesigncore_version')}, "
