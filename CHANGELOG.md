@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.46.2] - 2026-12-01
+
+- A test checks the license of every installed dependency: `tests/test_dependency_licenses.py` against the reviewed list `licenses/dependencies.toml`. It fails on a dependency that is not in the list, on a changed declared license, and on a license that limits use, such as METIS 4 in casadi. Copyleft licenses pass. Each entry names the upstream license read on 2026-12-01. The sdist now includes `licenses/`.
+
 ## [0.46.1] - 2026-11-09
 
 - `inject_symbol`: when the sheet cache holds a different definition under the same library ID, the placed symbol keeps its library ID and names the renamed cache entry in `lib_name`, as KiCad 10 does. Before, the library ID lost its nickname, and an update from the library could not find the part.

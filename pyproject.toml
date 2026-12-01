@@ -61,7 +61,7 @@ packages = ["src/eedesigncore"]
 "CHANGELOG.md" = "eedesigncore/CHANGELOG.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "scripts", "docs", "VERSION", "constraints.txt", "README.md", "CHANGELOG.md"]
+include = ["src", "tests", "licenses", "scripts", "docs", "VERSION", "constraints.txt", "README.md", "CHANGELOG.md"]
 
 [tool.ruff]
 target-version = "py311"

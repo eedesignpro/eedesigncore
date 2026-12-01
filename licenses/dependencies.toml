@@ -1,0 +1,106 @@
+# Reviewed licenses of every distribution this package installs, at runtime and with the
+# extras named in `checked_extras`. tests/test_dependency_licenses.py reads this file.
+#
+# The bar: any use, commercial work included, must be free. Copyleft licenses (LGPL, GPL,
+# MPL) pass. A license that limits use itself (non-commercial, evaluation only) fails.
+#
+# Each entry was read from the upstream project at `audited_version`, on Windows x86-64
+# wheels, on 2026-12-01. `declared` is the license the installed metadata states; the test
+# fails when it changes, when a distribution is not listed here, or when one listed under
+# [restricted] is installed. A new version with the same declared license passes, so a
+# component newly bundled inside a known wheel is not caught by this test.
+
+package = "eedesigncore"
+checked_extras = ["fonts"]
+
+[restricted.casadi]
+reason = "The wheel ships METIS 4.0.3 (libcoinmetis-2.dll), whose license allows commercial use only for evaluation."
+evidence = "https://github.com/casadi/casadi/blob/3.8.1/misc/metis-external/metis-4.0/LICENSE (shipped as casadi/include/licenses/metis-external/metis-4.0/LICENSE)"
+
+[restricted.cadquery]
+reason = "`import cadquery` loads casadi (see casadi)."
+evidence = "https://github.com/CadQuery/cadquery/blob/v2.8.0/cadquery/occ_impl/solver.py#L17"
+
+[reviewed."annotated-types"]
+declared = "MIT"
+license = "MIT"
+audited_version = "0.8.0"
+evidence = "https://github.com/annotated-types/annotated-types"
+source = "license file in the annotated-types 0.8.0 wheel"
+
+[reviewed."fonttools"]
+declared = "MIT"
+license = "MIT"
+audited_version = "4.68.0"
+evidence = "https://github.com/fonttools/fonttools"
+source = "license file in the fonttools 4.68.0 wheel"
+
+[reviewed."pcre2"]
+declared = "License :: OSI Approved :: BSD License"
+license = "BSD-3-Clause"
+audited_version = "0.7.1"
+evidence = "https://github.com/grtetrault/pcre2.py"
+source = "license file in the pcre2 0.7.1 wheel"
+
+[reviewed."pyclipper"]
+declared = "License :: OSI Approved; License :: OSI Approved :: MIT License"
+license = "MIT"
+audited_version = "1.4.0"
+evidence = "https://github.com/fonttools/pyclipper"
+source = "license file in the pyclipper 1.4.0 wheel"
+
+[reviewed."pydantic"]
+declared = "MIT"
+license = "MIT"
+audited_version = "2.14.1"
+evidence = "https://github.com/pydantic/pydantic"
+source = "license file in the pydantic 2.14.1 wheel"
+
+[reviewed."pydantic-core"]
+declared = "MIT"
+license = "MIT"
+audited_version = "2.50.1"
+evidence = "https://github.com/pydantic/pydantic"
+source = "license file in the pydantic-core 2.50.1 wheel"
+bundled = [
+    "crate r-efi: MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+]
+
+[reviewed."typing-extensions"]
+declared = "PSF-2.0"
+license = "PSF-2.0"
+audited_version = "4.16.0"
+evidence = "https://github.com/python/typing_extensions"
+source = "license file in the typing-extensions 4.16.0 wheel"
+
+[reviewed."typing-inspection"]
+declared = "MIT"
+license = "MIT"
+audited_version = "0.4.4"
+evidence = "https://github.com/pydantic/typing-inspection"
+source = "license file in the typing-inspection 0.4.4 wheel"
+
+[reviewed."uharfbuzz"]
+declared = "Apache License 2.0"
+license = "Apache-2.0"
+audited_version = "0.56.4"
+evidence = "https://github.com/harfbuzz/uharfbuzz"
+source = "license file in the uharfbuzz 0.56.4 wheel"
+
+[reviewed."zstandard"]
+declared = "BSD-3-Clause"
+license = "BSD-3-Clause OR GPL-2.0-only"
+audited_version = "1.5.7"
+evidence = "https://github.com/facebook/zstd/blob/v1.5.7/README.md"
+source = "upstream license file at the audited version"
+bundled = [
+    "Zstandard C library: BSD-3-Clause OR GPL-2.0-only",
+    "zstd: BSD-3-Clause OR GPL-2.0-only",
+]
+
+[reviewed."zxing-cpp"]
+declared = "Apache-2.0"
+license = "Apache-2.0"
+audited_version = "3.1.1"
+evidence = "https://github.com/zxing-cpp/zxing-cpp"
+source = "license file in the zxing-cpp 3.1.1 wheel"
