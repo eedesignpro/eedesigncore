@@ -6,25 +6,20 @@ Read this file, `docs/agent/common.md`, and the guide for your file type.
 
 | Rule | Detail |
 |---|---|
-| **Round trips preserve bytes** for a file that KiCad wrote, one file at a time. A file that another tool wrote comes back in KiCad layout. | `docs/agent/common.md § Three write paths` |
-| **Write with `to_file`.** It reproduces the line endings of the source file. `to_string()` plus a manual `open().write()` rewrites every line of a CRLF file on Windows. | `docs/agent/common.md § Three write paths` |
-| **The writer sorts items the way KiCad sorts them at save.** A changed model writes the order KiCad would write, so the next KiCad save changes nothing. Ties keep file order. Custom rule files keep source order, because rule order sets precedence. | `docs/agent/symbols.md § Draw item order`; `docs/agent/footprints.md § Pad order`; `docs/custom-design-rules.md` |
-| **Known exception: schematic library symbol properties.** KiCad keeps the stored property order of a symbol embedded in a schematic. This library puts the five standard properties first, so an embedded symbol that lists a custom property first does not round-trip byte for byte. | `docs/agent/schematics.md § lib_symbols naming` |
-| **Load and save preserve UUIDs.** An item built without a uuid writes no `(uuid ...)` node. KiCad would write one. Leaving it out keeps new random values out of a diff. Creation and injection helpers can make identifiers. Use `generate_uuids` for existing items. | `docs/operations.md § strip_uuids and generate_uuids` |
-| **Unknown tokens raise `KicadParseError`.** The loader does not skip or copy a token it does not model, because a skipped token would disappear on the next save with no warning. An error on a file from a newer KiCad means a token the library does not model yet, not a corrupt file. | `docs/agent/common.md § Exceptions` |
-| **Geometry uses millimeters.** Custom rule bounds retain expressions and unit suffixes as text. Symbol files negate Y. | `docs/agent/common.md § Coordinates and units`; `docs/custom-design-rules.md` |
-| **`KicadParseError` is the error to catch.** It subclasses `ValueError`. | `docs/agent/common.md § Exceptions` |
-| **Field order is computed, not stored.** Mandatory fields lead, in a fixed order. User fields keep file position. Editing a `value` never reorders anything. | `docs/agent/common.md § Properties and field order` |
-| **Renumbering a pin or a pad DOES reorder the file.** The order key of both starts at the number. Change a number and the item moves in the output. | `docs/agent/symbols.md § Draw item order` |
+| **Round trips preserve bytes** for each file that KiCad wrote. A file from another tool comes back in KiCad layout. | `docs/agent/common.md § Three write paths` |
+| **Write with `to_file`.** `to_string()` and a manual `open().write()` rewrite every line of a CRLF file on Windows. | `docs/agent/common.md § Three write paths` |
+| **The writer sorts items as KiCad does at save,** so the next KiCad save changes nothing. Ties keep file order. Custom rule files keep source order: it sets precedence. | `docs/agent/symbols.md § Draw item order`; `docs/agent/footprints.md § Pad order`; `docs/custom-design-rules.md` |
+| **Known exception: embedded symbol properties.** KiCad keeps the stored property order in `lib_symbols`. This library writes the five standard properties first, so a custom property stored first does not round-trip byte for byte. | `docs/agent/schematics.md § lib_symbols naming` |
+| **Load and save preserve UUIDs.** An item built with no uuid writes no `(uuid ...)` node (KiCad writes one), so a diff gets no new random values. Creation and injection helpers can make identifiers. Use `generate_uuids` for existing items. | `docs/operations.md § strip_uuids and generate_uuids` |
+| **Unknown tokens raise `KicadParseError`,** the error to catch, a `ValueError`. The loader does not skip them: the next save would drop them with no warning. From a newer KiCad, it means a token not modelled yet, not a corrupt file. | `docs/agent/common.md § Exceptions` |
+| **Geometry uses millimeters.** Custom rule bounds keep expressions and units as text. Symbol files negate Y. | `docs/agent/common.md § Coordinates and units`; `docs/custom-design-rules.md` |
+| **Field order is computed, not stored.** Mandatory fields lead in a fixed order. User fields keep file position. Editing a `value` reorders nothing. | `docs/agent/common.md § Properties and field order` |
+| **Renumbering a pin or a pad DOES reorder the file.** The order key starts at the number. | `docs/agent/symbols.md § Draw item order` |
 
 ## Primary API
 
-| Call | Result |
-|---|---|
-| `Model.from_file(path)` | Read from disk. Records the source line endings. |
-| `Model.from_string(text)` | Parse text held in memory. |
-| `model.to_string()` | The whole file as text, line-feed endings. |
-| `model.to_file(path)` | Write to disk. Preserves the source line endings. |
+`Model.from_file(path)` reads a file and records its line endings. `Model.from_string(text)` parses text.
+`model.to_file(path)` writes them back. `model.to_string()` returns the text with line feeds.
 
 | Root model | File | Spoke |
 |---|---|---|
@@ -51,13 +46,13 @@ Netbom, inspection, assemblies, design changes: `docs/agent/common.md § Electri
 
 ## The six operations
 
-Import all six from the package root. The model is positional, every other
-argument is keyword-only, and none of the six touches the disk.
+Import all six from the package root. The model is positional, other arguments
+are keyword-only, and none of the six touches the disk.
 
 | Operation | Result |
 |---|---|
 | `extract_footprint(board, *, reference=...)` | A detached, library-clean `Footprint`. |
-| `inject_footprint(board, footprint, *, at=...)` | Places a copy on the board and returns it. |
+| `inject_footprint(board, footprint, *, at=...)` | Places a copy and returns it. |
 | `extract_symbol(sch, *, lib_id=...)` | A `lib_symbols` entry as a library `Symbol`. |
 | `inject_symbol(sch, symbol, *, at=...)` | Places a copy, auto-annotates the reference, returns it. |
 | `strip_uuids(model)` | Clears uuid values in place, group-aware. Returns `None`. |
@@ -67,10 +62,9 @@ Details: `docs/operations.md § One calling contract`.
 
 ## Support boundaries
 
-The package-root `__all__` defines the supported API and includes all types reachable through public fields and returns.
-`tests/unit/test_export_surface.py` verifies that closure.
-Sub-package exports can be wider and do not expand the support promise.
-Import from `eedesigncore`. The package ships `py.typed`; verify exact signatures in source.
+The package-root `__all__` is the supported API, with every type that public fields and returns reach.
+`tests/unit/test_export_surface.py` checks this. Wider sub-package exports add no support.
+Import from `eedesigncore`. It ships `py.typed`; check exact signatures in source.
 
 Supported names cannot be removed or renamed compatibly. Additions are permanent.
 Base classes and text-tree internals are private except `parse`, `SExprNode`, and `SExprNodeType`.
@@ -109,6 +103,8 @@ Field and return aliases are supported.
 | Electrical inspection, `docs/schematic-electrical-inspection.md` | `append_global_label_netclasses`, `inspect_schematic_electrical`, `compare_schematic_electrical`, `SchematicClassEvidence`, `SchematicElectricalNet`, `SchematicElectricalLabel`, `SchematicElectricalPart`, `SchematicElectricalSnapshot`, `SchematicElectricalChange`, `SchematicElectricalComparison` |
 | Guarded saves | `SourceSnapshot`, `GuardedDocument`, `GuardedFileResult`, `GuardedSaveResult`, `GuardedSaveError`, `load_guarded_document`, `save_guarded_documents` |
 | Save context | `SaveContext` |
+| Physical copper, `docs/physical-copper-construction.md` | `create_omitted_copper_keepouts`, `resolve_physical_stackup`, `PhysicalStackup`, `PhysicalStackupDiagnostic`, `PhysicalMaterialInterval`, `PhysicalCopperLayerMapping`, `CopperDepthInterval`, `standard_omitted_copper_projections`, `circular_omitted_copper_projections`, `OmittedCopperProjection`, `OmittedCopperProjectionReceipt`, `CopperProjectionGeometry` |
+| Planar regions, rigid-flex | `construction_drawings`, `PlanarRegionOperations`, `evaluate_planar_region_roles`, `PlanarRegionPolygon`, `PlanarRegions`, `resolve_planar_regions`, `RigidFlexRegion`, `RigidFlexSupplement`, `read_rigid_flex_supplement`, `rigid_flex_native_reference`, `rigid_flex_fingerprint` |
 | Copper-layer changes, `docs/copper-layer-changes.md` | `CopperLayerChangePlan`, `CopperLayerReference`, `apply_copper_layer_change`, `inspect_copper_layer_usage`, `plan_copper_layer_change`, `validate_copper_layer_references` |
 | Schematic views, `docs/schematic-preparation.md`, `docs/assembly-schematic-view.md` | `AssemblyStack`, `AssemblyWorkspace`, `NativeAssemblyInspector`, `SchematicBus`, `SchematicCoverage`, `SchematicIssue`, `SchematicNet`, `SchematicPage`, `SchematicView`, `ViewBounds`, `ViewContact`, `ViewItem`, `ViewPinSelection`, `ViewSource`, `prepare_assembly_view`, `prepare_schematic_view`, `view_identity` |
 | Font selection | `OutlineFont`, `load_font` |
@@ -136,17 +132,17 @@ It does not read `key>10k` as a number. Matches report their reasons.
 An `HTTP` row is read from its server
 (`docs/operations.md § Read an HTTP library`).
 
-A `Database` row needs rows a caller supplies. `load_kicad_dbl` reports the
-driver, tables, and columns a `.kicad_dbl` file names. Your code connects,
-runs the query, and passes the rows in. **It never connects to a database,
-writes SQL, or holds its credential.** A password becomes `<withheld>`. See
-`docs/operations.md § Finding a part`.
+For a `Database` row, `load_kicad_dbl` reports the driver, tables, and
+columns a `.kicad_dbl` file names. Your code connects, runs the query, and
+passes the rows in. **It never connects to a database, writes SQL, or holds
+its credential.** A password becomes `<withheld>`. See
+`docs/operations.md § Read a part database`.
 
 ## Not implemented
 
 | Capability | Status |
 |---|---|
-| Automatic project drawing-sheet lookup | Not planned. Supply the template explicitly |
+| Automatic project drawing-sheet lookup | Not planned. Pass the template |
 | Copper-island reconstruction | Not implemented |
 | Design updates with assembly variants | Not implemented |
 | Updates where a saved unit differs from the placed unit | Not implemented |
@@ -162,11 +158,11 @@ Follow the [editing constraints](common.md#editing-constraints) before changing 
 
 ## The spokes
 
-| Spoke | Read this when |
+| Spoke | Read this when you touch |
 |---|---|
-| `docs/agent/common.md` | Always. Properties, effects, stroke, fill, units, write paths, library tables, embedded files, exceptions. |
-| `docs/agent/symbols.md` | You touch a `.kicad_sym` file or a `lib_symbols` definition. |
-| `docs/agent/footprints.md` | You touch a `.kicad_mod` file or a board footprint. |
-| `docs/agent/boards.md` | You touch a `.kicad_pcb` file. |
-| `docs/agent/schematics.md` | You touch a `.kicad_sch` file or a sheet tree. |
-| `docs/agent/projects.md` | You touch a `.kicad_pro` or `.kicad_prl` file. |
+| `docs/agent/common.md` | Any file. Properties, effects, stroke, fill, units, write paths, library tables, embedded files, exceptions. |
+| `docs/agent/symbols.md` | a `.kicad_sym` file or a `lib_symbols` definition. |
+| `docs/agent/footprints.md` | a `.kicad_mod` file or a board footprint. |
+| `docs/agent/boards.md` | a `.kicad_pcb` file. |
+| `docs/agent/schematics.md` | a `.kicad_sch` file or a sheet tree. |
+| `docs/agent/projects.md` | a `.kicad_pro` or `.kicad_prl` file. |

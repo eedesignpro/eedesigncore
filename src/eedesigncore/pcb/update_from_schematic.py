@@ -174,8 +174,13 @@ def _run(
     result = board.model_copy(deep=True)
     issues: list[DesignUpdateIssue] = []
     changes: list[DesignUpdateChange] = []
-    validate_inputs(board, source, issues)
-    if issues:
+    validate_inputs(
+        board,
+        source,
+        issues,
+        leave_variants_and_rule_areas=options.leave_variants_and_rule_areas,
+    )
+    if any(item.severity == "error" for item in issues):
         return PcbUpdateResult(board=result, changes=changes, issues=issues)
     inspection = inspect_schematic_electrical(source, document_id="pcb-update", drawing=False)
     if inspection.coverage.electrical != "complete":
@@ -220,8 +225,11 @@ def _run(
             issue(
                 issues,
                 "variant_footprints",
-                "Variant footprint replacement needs an explicit variant selection.",
+                "The footprint's variant data is left as it is."
+                if options.leave_variants_and_rule_areas
+                else "Variant footprint replacement needs an explicit variant selection.",
                 reference,
+                warning=options.leave_variants_and_rule_areas,
             )
         if desired and ":" not in desired:
             # KiCad warns on every run (board_netlist_updater.cpp:2013-2021).
@@ -280,6 +288,8 @@ def _run(
             definition = definition.model_copy(deep=True)
             definition.fp_id = desired
             fp = replace_or_add(result, definition, old, placement, seed, reference, issues)
+            if old is not None and old.variants and options.leave_variants_and_rule_areas:
+                fp.variants = [variant.model_copy(deep=True) for variant in old.variants]
             changes.append(
                 DesignUpdateChange(
                     kind="replace_footprint" if old else "add_footprint",
@@ -337,7 +347,15 @@ def _run(
             fp.unit_info = previous_units
         # The netlist component classes: each unit's field and rule-area classes
         # (netlist_exporter_xml.cpp:816-866).
-        classes = sorted({name for key in ids for name in inspection.parts[key].component_classes})
+        # leave_variants_and_rule_areas keeps only the field classes.
+        if options.leave_variants_and_rule_areas:
+            classes = sorted(
+                {inspection.parts[key].fields.get("Component Class", "") for key in ids} - {""}
+            )
+        else:
+            classes = sorted(
+                {name for key in ids for name in inspection.parts[key].component_classes}
+            )
         fp.component_classes = ComponentClasses(classes=classes) if classes else None
         if options.update_references:
             set_field(fp.properties, "Reference", reference, layer="F.SilkS")

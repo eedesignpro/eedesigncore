@@ -32,7 +32,6 @@ leave no trace on the machine.
 import os
 import re
 import shutil
-import subprocess
 from functools import cmp_to_key
 from pathlib import Path
 
@@ -71,6 +70,7 @@ from eedesigncore.mod.models import Footprint, FootprintPlacement, Pad
 from eedesigncore.pcb.models import Board
 from eedesigncore.pcb.operations import inject_board, inject_footprint, new_board_from
 from eedesigncore.pcb.transform import rotate_board, translate_board
+from eedesigncore.process import run_kicad
 from eedesigncore.sch.models import Line, LineType, Schematic
 from eedesigncore.sym.enums import PinElectricalType, PinShape
 from eedesigncore.sym.models import SymbolLib
@@ -110,10 +110,8 @@ def _isolated_env(tmp_path: Path) -> dict[str, str]:
 
 def _run_oracle(arguments: list[str], tmp_path: Path) -> None:
     """Run ``kicad-cli`` with a fixed argument list and an isolated settings tree."""
-    completed = subprocess.run(  # noqa: S603 - fixed argv, no shell, temp path only
+    completed = run_kicad(
         [str(KICAD_CLI), *arguments],
-        capture_output=True,
-        text=True,
         timeout=ORACLE_TIMEOUT_SECONDS,
         check=False,
         env=_isolated_env(tmp_path),
@@ -1542,14 +1540,14 @@ def test_a_turn_and_its_inverse_restore_the_bytes() -> None:
     assert board.to_string() == before
 
 
-def test_four_quarter_turns_leave_a_pad_angle_at_360_as_kicad_does() -> None:
-    """Four quarter turns are NOT the identity, and that is not a defect.
+def test_four_quarter_turns_bring_a_pad_angle_back_as_kicad_does() -> None:
+    """Four quarter turns bring every pad angle back.
 
-    A pad angle takes no normalisation. ``PAD::Rotate`` adds the turn to the
-    padstack orientation (pad.cpp:2155-2161) and ``PADSTACK::SetOrientation``
-    stores it raw (padstack.h:345), so four quarter turns in KiCad's own editor
-    leave a pad that started at zero reading 360. Every coordinate does return,
-    because a quarter turn is exact.
+    ``PAD::Rotate`` adds the turn to the padstack orientation (pad.cpp:2155-2161)
+    and ``PADSTACK::SetOrientation`` normalises it to ``[0, 360)``
+    (padstack.h:345-349 and eda_angle.h:229-238, tag 10.0.3), so a pad that
+    started at zero reads zero again. Every coordinate returns too, because a
+    quarter turn is exact.
     """
     board = _rotation_probe_board()
     before_positions = [pad.position for pad in board.footprints[-1].pads]
@@ -1561,7 +1559,7 @@ def test_four_quarter_turns_leave_a_pad_angle_at_360_as_kicad_does() -> None:
     assert footprint.at is not None
     assert footprint.at.angle == 0.0
     assert [pad.position for pad in footprint.pads] == before_positions
-    assert [pad.angle for pad in footprint.pads] == [360.0, 390.0]
+    assert [pad.angle for pad in footprint.pads] == [0.0, 30.0]
 
 
 def test_a_rotation_rejects_a_board_rectangle_off_the_quarter_turns() -> None:

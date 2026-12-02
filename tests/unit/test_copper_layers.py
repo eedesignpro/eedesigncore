@@ -310,9 +310,25 @@ def test_fixed_footprint_stackup_and_generator_refused():
     operation, _ = plan(original)
     assert any("fixed stackup" in item for item in operation.blockers)
     original.footprints[0].stackup = None
+    # A generator on a layer the change keeps in place does not block it.
     original.generators = [PcbGenerator(layer="F.Cu")]
     operation, _ = plan(original)
-    assert any("generator" in item for item in operation.blockers)
+    assert not any("generator" in item for item in operation.blockers)
+    # A generator on a layer the change moves (In3.Cu to In5.Cu) blocks it.
+    original.generators = [PcbGenerator(layer="In3.Cu")]
+    operation, _ = plan(original)
+    assert any("generators[0]" in item for item in operation.blockers)
+
+
+def test_tuning_pattern_does_not_stop_the_physical_stackup():
+    """A length-tuning pattern stopped every 3D output."""
+    from eedesigncore import PcbGenerator, resolve_physical_stackup
+
+    original = board()
+    original.generators = [PcbGenerator(uuid="g", layer="In4.Cu", members=["track"])]
+    assert validate_copper_layer_references(original) == ()
+    resolved = resolve_physical_stackup(original)
+    assert resolved.valid, resolved.diagnostics
 
 
 def test_added_empty_layers_delete_and_preserve_unrelated_fields():

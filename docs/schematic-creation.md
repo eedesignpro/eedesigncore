@@ -131,7 +131,7 @@ Give the place in one of two ways:
   `page=` sets the first page; `project_name=` overrides the project file name.
 - `project_name=`, `parent_path=` and `page=`, all three, for one entry. The root path is `"/<root uuid>"`.
 
-With neither, the call raises `ValueError`.
+With neither, the sheet has no instance data, as before 0.47.0; set `sheet.instances` yourself. Only some of the three values raise `ValueError`.
 It uses the sheet size, title-width fitting, and border defaults described above.
 
 The new child contains a Git information block and a three-row table for branch, date, and commit. This package ships that layout in the template file sch/templates/child_sheet.kicad_sch.

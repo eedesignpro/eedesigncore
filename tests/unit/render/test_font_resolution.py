@@ -118,13 +118,14 @@ def test_changed_resolved_text_requires_a_font() -> None:
 
 
 def test_unresolved_text_does_not_use_cache() -> None:
-    with pytest.raises(ValueError, match="Unresolved"):
-        plot_font_requirements(
+    with pytest.warns(UserWarning, match="drawn as source text"):
+        requests = plot_font_requirements(
             Board(drawings=[cached()]),
             ["F.Fab"],
             policy=PlotBoundsPolicy(),
             text_context=PlotTextContext(use_saved_text_cache=True),
         )
+    assert [request.family for request in requests] == ["Unavailable"]
 
 
 def test_cache_rejects_angle_mismatch_and_knockout() -> None:

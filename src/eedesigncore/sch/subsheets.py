@@ -83,10 +83,14 @@ def create_subsheet(
       ``parent_path`` is the KIID path of the parent sheet instance, such as
       ``"/<root uuid>"`` for the root.
 
+    With neither, the sheet has no instance data, as before 0.47.0: the caller
+    sets ``sheet.instances``, or KiCad gives a page on load.
+
     No file changes: append ``sheet`` to the parent schematic, then save both.
 
     Raises:
-        ValueError: Neither form is complete, or ``parent`` is not in ``hierarchy``.
+        ValueError: Only some of the three values are given, or ``parent`` is
+            not in ``hierarchy``.
     """
     sheet = create_sheet(
         title,
@@ -112,6 +116,10 @@ def _sheet_instances(
     if hierarchy is None:
         if parent is not None:
             raise ValueError("create_subsheet: give 'hierarchy' with 'parent'")
+        given = [value is not None for value in (project_name, parent_path, page)]
+        if not any(given):
+            # No place given: no instance data, as before; the caller sets it.
+            return []
         if project_name is None or parent_path is None or page is None:
             raise ValueError(
                 "create_subsheet needs 'hierarchy', or all of 'project_name', "
@@ -132,10 +140,10 @@ def _sheet_instances(
         project_name = source.stem
     key = os.path.normcase(str(parent.path))
     paths = [n.kiid_path for n in nodes if os.path.normcase(str(n.path)) == key]
-    first = int(next_page_number(hierarchy)) if page is None else None
+    first = int(next_page_number(hierarchy))
     entries = []
     for index, path in enumerate(paths):
-        if first is not None:
+        if page is None:
             number = str(first + index)
         elif index == 0:
             number = page

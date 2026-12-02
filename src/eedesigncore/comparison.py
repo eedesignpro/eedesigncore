@@ -343,6 +343,11 @@ def _board_items_independent(node: _Node) -> bool:
     return safe and visited == len(memberships)
 
 
+def _unique_board_properties(node: _Node) -> bool:
+    names = [dict(item.fields)["name"].value for item in node.items]
+    return len(names) == len(set(names))
+
+
 def _normalize_board(node: _Node, *, independent_items: bool) -> _Node:
     fields: list[tuple[str, _Node]] = []
     for name, child in node.fields:
@@ -350,7 +355,13 @@ def _normalize_board(node: _Node, *, independent_items: bool) -> _Node:
         independent = node.kind == "record" and (
             (
                 node.value == "Board"
-                and (name == "nets" or independent_items and name in _BOARD_ITEMS)
+                and (
+                    name == "nets"
+                    or independent_items
+                    and name in _BOARD_ITEMS
+                    or name == "properties"
+                    and _unique_board_properties(child)
+                )
             )
             or (
                 node.value == "Footprint"
@@ -391,8 +402,9 @@ def _root(value: Footprint | Symbol | SymbolLib | Schematic | Board | ProjectFil
 
 
 def _signature(node: _Node) -> str:
-    digest = hashlib.sha256((_SCHEME + "\n" + _encoded(node)).encode("utf-8")).hexdigest()
-    return f"{_SCHEME}:sha256:{digest}"
+    scheme = "kicad-content-v2" if node.kind == "record" and node.value == "Board" else _SCHEME
+    digest = hashlib.sha256((scheme + "\n" + _encoded(node)).encode("utf-8")).hexdigest()
+    return f"{scheme}:sha256:{digest}"
 
 
 def content_signature(

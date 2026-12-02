@@ -61,6 +61,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from eedesigncore.process import run_kicad
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from eedesigncore.common.io_mixin import (  # noqa: E402
@@ -199,12 +201,8 @@ def expected_bytes(obj: KicadFileMixin) -> bytes:
 def run_upgrade(cli: Path, kind: str, path: Path, timeout: int) -> str | None:
     """Rewrite one file at the current version. Return an error string or None."""
     try:
-        proc = subprocess.run(
-            [str(cli), kind, "upgrade", "--force", str(path)],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
+        proc = run_kicad(
+            [str(cli), kind, "upgrade", "--force", str(path)], timeout=timeout, check=False
         )
     except subprocess.TimeoutExpired:
         return "timeout"

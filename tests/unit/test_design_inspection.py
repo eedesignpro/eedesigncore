@@ -186,6 +186,7 @@ def test_portable_source_matches_installed_query_without_site_packages(tmp_path)
     import sys
 
     from eedesigncore.inspection import portable_inspection_source
+    from eedesigncore.process import NO_WINDOW
 
     source = portable_inspection_source()
     payload = document()
@@ -206,6 +207,7 @@ def test_portable_source_matches_installed_query_without_site_packages(tmp_path)
         text=True,
         timeout=30,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(result.stdout) == expected
 

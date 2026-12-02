@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from eedesigncore.mod.models import (
     PrimRect,
 )
 from eedesigncore.pcb.models import Board, Setup
+from eedesigncore.process import run_kicad
 from eedesigncore.render import BoardContent, CliParityStyle, ViewBox, render_board_svg
 from eedesigncore.render.compare import compare_holes, compare_svg, read_primitives
 
@@ -156,7 +156,7 @@ def main() -> int:
                     for layer in layers
                 )
             ):
-                completed = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                completed = run_kicad(command, timeout=60)
                 if completed.returncode or completed.stderr.strip():
                     raise RuntimeError(
                         f"KiCad export failed: {completed.returncode}\n{completed.stderr}"

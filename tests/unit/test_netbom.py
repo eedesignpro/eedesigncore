@@ -73,6 +73,46 @@ def records(document: NetbomDocument, kind: str):
     return document.find("kind", kind)
 
 
+def test_symbol_record_names_the_kicad_symbol_uuid_and_path() -> None:
+    pcb, sch = board(), schematic()
+    data = records(build_netbom(pcb, schematic=sch), "symbol_instance")[0].data
+    assert data["symbol_uuid"] == uid(3)
+    assert data["symbol_path"] == data["sheet_path"].rstrip("/") + "/" + uid(3)
+
+
+def test_component_record_holds_the_lock_flag() -> None:
+    pcb = board()
+    pcb.footprints[0].locked = True
+    component = records(build_netbom(pcb), "component")[0]
+    assert component.data["locked"] is True
+
+
+def test_power_flag_names_the_net_it_marks() -> None:
+    sch = schematic()
+    flag_pin = Pin(
+        number="1", name="pwr", electrical_type=PinElectricalType.power_out, shape=PinShape.line
+    )
+    sch.lib_symbols.append(
+        Symbol(
+            name="power:PWR_FLAG",
+            units=[SymbolUnit.for_symbol("power:PWR_FLAG", items=[flag_pin])],
+        )
+    )
+    sch.symbols.append(
+        PlacedSymbol(
+            uuid=uid(9),
+            lib_id="power:PWR_FLAG",
+            fields=[Property(name="Reference", value="#FLG01")],
+        )
+    )
+    result = build_netbom(board(), schematic=sch)
+    flag = next(r for r in records(result, "symbol_instance") if r.data["reference"] == "#FLG01")
+    notes = [r.data for r in records(result, "issue") if "power_flag" in str(r.data["code"])]
+    assert "power_flag_net" in flag.data, notes
+    resistor = next(r for r in records(result, "symbol_instance") if r.data["reference"] == "R1")
+    assert "power_flag_net" not in resistor.data
+
+
 def test_board_first_exact_join_retains_nets_and_does_not_mutate() -> None:
     pcb, sch = board(), schematic()
     sch.symbols[0].fields[0].value = "R99"

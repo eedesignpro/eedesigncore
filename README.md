@@ -67,6 +67,7 @@ General:
 Boards and footprints:
 
 - [Copper layer changes](docs/copper-layer-changes.md)
+- [Physical copper and rigid-flex regions](docs/physical-copper-construction.md)
 - [Custom design rule files](docs/custom-design-rules.md)
 - [Drawing sheets](docs/drawing-sheets.md)
 - [Read saved net class assignments](docs/net-class-assignments.md)

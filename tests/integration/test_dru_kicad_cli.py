@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,7 @@ from eedesigncore import (
     DrcFile,
     DrcRule,
 )
+from eedesigncore.process import run_kicad
 
 
 def test_generated_rules_execute_in_kicad(tmp_path: Path) -> None:
@@ -79,11 +79,9 @@ def test_generated_rules_execute_in_kicad(tmp_path: Path) -> None:
                 encoding="utf-8",
             )
         output = tmp_path / ("valid.json" if valid else "invalid.json")
-        subprocess.run(
+        run_kicad(
             [cli, "pcb", "drc", "--format", "json", "-o", str(output), str(board)],
             env=environment,
-            capture_output=True,
-            text=True,
             timeout=60,
             check=True,
         )

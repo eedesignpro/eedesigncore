@@ -41,7 +41,7 @@ The comparison does not open referenced files. Local settings files are not supp
 ## Equality contract
 
 The signature and difference report use the same comparison definition.
-The signature starts with `kicad-content-v1:sha256:`.
+Board signatures start with `kicad-content-v2:sha256:`. Other supported objects retain `kicad-content-v1:sha256:`.
 Store that prefix with the digest. A future comparison definition can change the prefix.
 Do not compare digests from different definitions.
 `result.equal` compares normalized content through the difference operation. It does not rely on hash equality.
@@ -87,6 +87,11 @@ Moving an item between these collections remains a difference.
 Empty generators and stored legacy pad net codes remain content, even when a writer omits them.
 The board reader discards some legacy net declarations and net-class declarations before comparison.
 These board rules follow how KiCad 10.0.3 reads and writes board item lists and resolves group members.
+
+Board-root properties ignore order only when names are unique. Duplicate names retain order and duplicate counts.
+All property fields still participate. Footprint properties remain ordered.
+This corrects save comparisons because native board properties use a key-sorted map.
+The writer remains unchanged. Board signature version two marks this comparison change.
 
 All other sequences remain ordered.
 These include properties, polygon vertices, curve control points, stackup layers, body styles, pin alternates, and 3D models.

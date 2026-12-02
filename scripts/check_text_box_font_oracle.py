@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from eedesigncore import (
     load_font,
     render_schematic_svg,
 )
+from eedesigncore.process import run_kicad
 
 
 def glyph_bounds(svg: str) -> tuple[float, float, float, float]:
@@ -81,17 +81,11 @@ def main() -> None:
                 str(folder / "native"),
                 str(folder / "probe.kicad_sch"),
             ]
-            result = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                timeout=60,
-                env=dict(
+            result = run_kicad(command, timeout=60, env=dict(
                     os.environ,
                     KICAD_CONFIG_HOME=str(root / "config"),
                     KICAD_DOCUMENTS_HOME=str(root / "documents"),
-                ),
-            )
+                ))
             (folder / "command.log").write_text(result.stdout + result.stderr, encoding="utf-8")
             if result.returncode or result.stderr:
                 raise RuntimeError("Native text-box export failed or reported a diagnostic.")

@@ -54,7 +54,10 @@ class GitTextResolver:
                 ],
                 cwd=getattr(self, "repository_root", self.root),
                 env=environment,
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
+                # No console window on Windows.
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 timeout=10,
                 encoding="utf-8",
                 errors="replace",

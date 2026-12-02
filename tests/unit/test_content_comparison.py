@@ -28,6 +28,7 @@ from eedesigncore import (
     compare_content,
     content_signature,
 )
+from eedesigncore.process import NO_WINDOW
 
 
 def _symbol() -> Symbol:
@@ -236,6 +237,7 @@ def test_signature_is_stable_across_python_hash_seeds() -> None:
             text=True,
             check=True,
             timeout=30,
+            creationflags=NO_WINDOW,
         )
         assert result.stdout.strip() == expected
 

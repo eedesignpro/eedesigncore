@@ -298,6 +298,37 @@ from eedesigncore.pcb import (
     translate_items,
     write_board,
 )
+from eedesigncore.pcb._construction_drawings import construction_drawings
+from eedesigncore.pcb.machining import CopperDepthInterval
+from eedesigncore.pcb.physical_keepouts import create_omitted_copper_keepouts
+from eedesigncore.pcb.physical_projections import (
+    CopperProjectionGeometry,
+    OmittedCopperProjection,
+    OmittedCopperProjectionReceipt,
+    circular_omitted_copper_projections,
+    standard_omitted_copper_projections,
+)
+from eedesigncore.pcb.physical_stackup import (
+    PhysicalCopperLayerMapping,
+    PhysicalMaterialInterval,
+    PhysicalStackup,
+    PhysicalStackupDiagnostic,
+    resolve_physical_stackup,
+)
+from eedesigncore.pcb.planar_regions import (
+    PlanarRegionOperations,
+    PlanarRegionPolygon,
+    PlanarRegions,
+    evaluate_planar_region_roles,
+    resolve_planar_regions,
+)
+from eedesigncore.pcb.rigid_flex import (
+    RigidFlexRegion,
+    RigidFlexSupplement,
+    read_rigid_flex_supplement,
+    rigid_flex_fingerprint,
+    rigid_flex_native_reference,
+)
 from eedesigncore.pcb.schematic_update import (
     BoardFootprintUpdate,
     BoardPadNetUpdate,
@@ -1031,9 +1062,40 @@ __all__ += [
     "format_change_diff",
     "format_change_report",
     "load_design",
+    "PhysicalStackup",
+    "PhysicalStackupDiagnostic",
+    "PhysicalMaterialInterval",
+    "resolve_physical_stackup",
+    "CopperDepthInterval",
 ]
 
+__all__ += ["PhysicalCopperLayerMapping"]
+
+__all__ += [
+    "OmittedCopperProjection",
+    "OmittedCopperProjectionReceipt",
+    "circular_omitted_copper_projections",
+]
+
+__all__ += ["CopperProjectionGeometry", "standard_omitted_copper_projections"]
+
+__all__ += ["create_omitted_copper_keepouts"]
+
+
+__all__ += [
+    "RigidFlexRegion",
+    "RigidFlexSupplement",
+    "read_rigid_flex_supplement",
+    "rigid_flex_fingerprint",
+    "rigid_flex_native_reference",
+]
+
+__all__ += ["PlanarRegionPolygon", "PlanarRegions", "resolve_planar_regions"]
+
+__all__ += ["PlanarRegionOperations", "evaluate_planar_region_roles"]
 __all__ += ["UpdateFootprintLoad", "load_update_footprints"]
+
+__all__ += ["construction_drawings"]
 
 from eedesigncore.library import (  # noqa: E402
     HttpLibraryError,
@@ -1052,3 +1114,8 @@ __all__ += [
     "load_library_symbols",
     "table_symbol_loader",
 ]
+
+# No console window from any process this interpreter starts.
+from eedesigncore.process import install as _install_no_window  # noqa: E402
+
+_install_no_window()

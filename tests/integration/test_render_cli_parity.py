@@ -13,12 +13,12 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from eedesigncore.pcb.models import Board
+from eedesigncore.process import run_kicad
 from eedesigncore.render import (
     HOLES,
     BoardContent,
@@ -88,8 +88,7 @@ def board_path() -> Path:
 def reference(cli: Path, board_path: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Export the reference documents with ``kicad-cli``."""
     out = tmp_path_factory.mktemp("kicad_cli_svg")
-    subprocess.run(  # noqa: S603
-        [
+    run_kicad([
             str(cli),
             "pcb",
             "export",
@@ -103,11 +102,7 @@ def reference(cli: Path, board_path: Path, tmp_path_factory: pytest.TempPathFact
             "-o",
             str(out),
             str(board_path),
-        ],
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
+        ], check=True, timeout=120)
     return out
 
 
@@ -226,8 +221,7 @@ def hole_reference(
 ) -> str:
     """Export one copper layer WITH actual drill shapes."""
     out = tmp_path_factory.mktemp("kicad_cli_holes")
-    subprocess.run(  # noqa: S603
-        [
+    run_kicad([
             str(cli),
             "pcb",
             "export",
@@ -243,11 +237,7 @@ def hole_reference(
             "-o",
             str(out),
             str(hole_board_path),
-        ],
-        check=True,
-        capture_output=True,
-        timeout=180,
-    )
+        ], check=True, timeout=180)
     written = list(out.glob("*.svg"))
     assert written, "kicad-cli wrote no copper export"
     return written[0].read_text(encoding="utf-8")
@@ -340,8 +330,7 @@ PAD_PROBE_CUSTOM_ROW_Y = 90.0
 def pad_reference(cli: Path, tmp_path_factory: pytest.TempPathFactory) -> str:
     """Export F.Cu of the pad probe with ``kicad-cli``."""
     out = tmp_path_factory.mktemp("kicad_cli_pads")
-    subprocess.run(  # noqa: S603
-        [
+    run_kicad([
             str(cli),
             "pcb",
             "export",
@@ -355,11 +344,7 @@ def pad_reference(cli: Path, tmp_path_factory: pytest.TempPathFactory) -> str:
             "-o",
             str(out),
             str(PAD_PROBE),
-        ],
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
+        ], check=True, timeout=120)
     written = list(out.glob("*.svg"))
     assert written, "kicad-cli wrote no pad export"
     return written[0].read_text(encoding="utf-8")

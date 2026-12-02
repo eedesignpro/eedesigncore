@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.47.0] - 2026-12-02
+
+Physical copper, rigid-flex regions, more boards that load with a warning in place of a stop, process starts with no window, and more netbom fields. The 0.46.3 functions stay, except for the two changes marked below.
+
+Physical copper and rigid-flex regions (`docs/physical-copper-construction.md`):
+
+- Add `resolve_physical_stackup`: the physical copper of a board, with the native layers that a zero-thickness copper layer omits. Add `create_omitted_copper_keepouts`, `standard_omitted_copper_projections` and `circular_omitted_copper_projections` for the omitted layers, and the result types `PhysicalStackup`, `PhysicalStackupDiagnostic`, `PhysicalMaterialInterval`, `PhysicalCopperLayerMapping`, `CopperDepthInterval`, `OmittedCopperProjection`, `OmittedCopperProjectionReceipt` and `CopperProjectionGeometry`.
+- Add rigid-flex region evidence: `read_rigid_flex_supplement`, `rigid_flex_native_reference`, `rigid_flex_fingerprint`, `RigidFlexRegion` and `RigidFlexSupplement`. The supplement file format is `rigid-flex/1` (regions from named rule areas) or `rigid-flex/2` (regions from Edge.Cuts and one rigid drawing layer).
+- Add shared planar region operations: `resolve_planar_regions`, `evaluate_planar_region_roles`, `construction_drawings`, `PlanarRegions`, `PlanarRegionPolygon` and `PlanarRegionOperations`. Regional rings use their exact area, so a ring of arcs is not reported as crossed. Crossing and overlap still stop.
+- Changed: board signatures from `content_signature` now start with `kicad-content-v2:sha256:`. Board properties with unique names compare in any order. Other objects keep `kicad-content-v1:sha256:`. Compute saved board signatures again before you compare them.
+- `derive_uuids`, `generate_uuids` and board injection can return the map from each old item UUID to its new UUID (`uuid_map`).
+
+Boards that load with a warning in place of a stop:
+
+- A drawing on a copper layer that the board does not use. KiCad does not plot it. Copper items on such a layer still stop.
+- A micro via from one copper layer to a layer that is not next to it, for example F.Cu to B.Cu. KiCad drills it from its first to its last layer.
+- A dielectric with zero thickness, when every copper layer has a thickness. A zero at the dielectric that marks an omitted copper layer still stops.
+- A footprint with its own layer list, `(stackup (layer F.Cu) ...)`. The physical stackup reads the board stackup and gives the warning `footprint_stackup`. A copper layer change still refuses such a footprint.
+- KiCad 10 length-tuning patterns, `(generated (type tuning_pattern) ...)`. A copper layer change refuses a generated object only when the change moves or removes its layer.
+- A shape that a footprint draws on the board outline or on the rigid-region layer is placed on the board and used, as KiCad does. Outline ends closer than 0.001 mm join.
+- Board text that cannot be evaluated, such as a formula, is drawn as written, with `UnresolvedPlotTextWarning`.
+
+Drawing:
+
+- A footprint text or field stored at 180 degrees is drawn upright, as KiCad draws it (`PCB_TEXT::GetDrawRotation`). Text marked `(unlocked yes)` and board text keep their stored angle. New: `upright_draw_angle` in `eedesigncore.common.pcb_family.transform`.
+
+Process starts:
+
+- New: `eedesigncore.process`. `NO_WINDOW` is the Windows flag for a process with no console window, and every process this package starts uses it. `windowless_python()` gives `pythonw.exe` where it exists. `install()`, called on import, gives the same flag to every process that a Python with no console starts on Windows, unless a console was asked for.
+- New: `eedesigncore.process.run_kicad(command, ...)` starts `kicad-cli` with standard input from NUL and its own output and error logs. On Windows it runs on a private desktop, where each KiCad message box is closed and its text written to the error log.
+- New: `python -m eedesigncore.quiet_desktop -- <command>` runs a command on a private desktop on Windows, so a message box cannot reach the screen or stop the run. `quiet_desktop.run` takes `env`, `timeout` and `error_log`.
+
+Design updates and the netbom:
+
+- Changed: `create_subsheet` with no place, none of `hierarchy=`, `project_name`, `parent_path` and `page`, again writes a sheet with no instance data, as before 0.46.0, so the caller can set `sheet.instances`. A call with only some of the three values raises `ValueError`.
+- New: `PcbUpdateOptions(leave_variants_and_rule_areas=True)`. Assembly variants then give a warning, not a stop, and the plan goes on to compare parts, fields and pad nets. Board and footprint variant data stays as it is. Each sheet with a rule area gives the warning `rule_area_metadata`, and a footprint takes only its symbol's own Component Class field. KiCad's own update applies variants and rule areas, so this option is not dialog parity. The default does not change.
+- Netbom: a `symbol_instance` record holds `symbol_uuid`, `sheet_path` and `symbol_path`. A `component` record holds `locked`. A power flag (`PWR_FLAG`) record holds `power_flag_net`, the net it marks; a flag that cannot be resolved gets `None` and the issue `power_flag_net_unresolved`.
+
 ## [0.46.3] - 2026-12-01
 
 - The installed version is 0.46.3. Release 0.46.2 set `VERSION` but not `src/eedesigncore/_version.py`, so an install of tag v0.46.2 reports version 0.46.1, and a pin of `eedesigncore==0.46.2` cannot install it. Use 0.46.3. The code is the same as in 0.46.2.

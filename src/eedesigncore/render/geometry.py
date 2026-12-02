@@ -46,6 +46,7 @@ from eedesigncore.common.pcb_family.shapes import (
     PcbRect,
     PcbText,
 )
+from eedesigncore.common.pcb_family.transform import upright_draw_angle
 from eedesigncore.common.transform import point_to_iu, to_mm
 from eedesigncore.mod.models import Pad
 from eedesigncore.pcb.models import TrackArc, TrackSegment, Via
@@ -782,7 +783,13 @@ def _pcb_text_shapes(
     if not item.visible:
         return []
     return text_shapes(
-        item.content, item.position, item.angle, item.attributes, to_board, precision, font
+        item.content,
+        item.position,
+        upright_draw_angle(item),
+        item.attributes,
+        to_board,
+        precision,
+        font,
     )
 
 
@@ -797,7 +804,13 @@ def _field_shapes(
     if not item.visible:
         return []
     return text_shapes(
-        item.value, item.position, item.angle, item.attributes, to_board, precision, font
+        item.value,
+        item.position,
+        upright_draw_angle(item, in_footprint=True),
+        item.attributes,
+        to_board,
+        precision,
+        font,
     )
 
 

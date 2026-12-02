@@ -24,6 +24,7 @@ from eedesigncore import (
     portable_inspection_source,
 )
 from eedesigncore.common.source_reads import _active, _capture_reads, _record_read
+from eedesigncore.process import NO_WINDOW
 from tests.unit.test_project_hierarchy import _sheet, _uuid, _write_pro, _write_sch
 
 
@@ -248,6 +249,7 @@ def test_portable_helper_and_jsonl(copied_project: Path, tmp_path: Path) -> None
         text=True,
         timeout=30,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(result.stdout) == expected
 

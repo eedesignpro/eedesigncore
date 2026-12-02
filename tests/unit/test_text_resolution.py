@@ -398,6 +398,7 @@ def test_runtime_git_uses_explicit_repository_and_confines_file_paths(tmp_path):
     import subprocess
 
     from eedesigncore import GitTextResolver
+    from eedesigncore.process import NO_WINDOW
 
     git = shutil.which("git")
     if git is None:
@@ -416,7 +417,13 @@ def test_runtime_git_uses_explicit_repository_and_confines_file_paths(tmp_path):
 
     def command(*args):
         return subprocess.run(
-            [git, *args], cwd=root, env=env, check=True, capture_output=True, text=True
+            [git, *args],
+            cwd=root,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+            creationflags=NO_WINDOW,
         ).stdout.strip()
 
     command("init", "-b", "probe")

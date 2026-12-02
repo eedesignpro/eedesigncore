@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 from pathlib import Path
 
 from eedesigncore import (
@@ -33,6 +32,7 @@ from eedesigncore import (
     generate_uuids,
     render_schematic_svg,
 )
+from eedesigncore.process import run_kicad
 from eedesigncore.render.compare import compare_svg
 
 
@@ -174,8 +174,7 @@ def main() -> int:
     environment["KICAD_CONFIG_HOME"] = str(output / "settings")
     environment["KICAD_DOCUMENTS_HOME"] = str(output / "documents")
     (output / "kicad/probe.svg").unlink(missing_ok=True)
-    result = subprocess.run(
-        [
+    result = run_kicad([
             str(args.cli),
             "sch",
             "export",
@@ -185,13 +184,7 @@ def main() -> int:
             "-o",
             str(output / "kicad"),
             str(output / "probe.kicad_sch"),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        env=environment,
-        check=False,
-    )
+        ], timeout=60, env=environment, check=False)
     (output / "kicad.log").write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode or "error:" in (result.stdout + result.stderr).lower():
         raise RuntimeError("KiCad reported an export error. Read kicad.log.")

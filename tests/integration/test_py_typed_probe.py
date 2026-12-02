@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from eedesigncore.process import NO_WINDOW
+
 PROBE = """\
 from eedesigncore.common.sch_family.symbol import SymbolUnit
 
@@ -52,6 +54,7 @@ def _run_mypy(work: Path) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
+        creationflags=NO_WINDOW,
     )
 
 

@@ -20,6 +20,7 @@ directives to the symbols inside (``SCH_SYMBOL::GetComponentClassNames``,
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from eedesigncore.common.bbox import BoundingBox
@@ -68,7 +69,7 @@ def _segment_distance(point: Point, start: Point, end: Point) -> float:
         else max(0.0, min(1.0, ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / length))
     )
     x, y = start[0] + t * dx - point[0], start[1] + t * dy - point[1]
-    return (x * x + y * y) ** 0.5
+    return math.hypot(x, y)
 
 
 def _edges(polygon: tuple[Point, ...]) -> list[tuple[Point, Point]]:

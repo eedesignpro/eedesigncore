@@ -343,6 +343,7 @@ def _shapes_for_render_item(
                 precision,
                 font_for(item.attributes),
                 use_saved_cache=plot_text_context.use_saved_text_cache,
+                in_footprint=render_item.in_footprint,
             )
         font = font_for(
             item.text.attributes

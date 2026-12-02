@@ -777,6 +777,24 @@ def test_schematic_variant_requires_explicit_selection(direction):
     assert "assembly_variants" in {issue.code for issue in plan.blockers}
 
 
+def test_variants_and_rule_areas_can_be_left_as_they_are():
+    from eedesigncore import InstanceVariant
+    from eedesigncore.sch.models import RuleArea
+
+    board, sch = design()
+    sch.symbols[0].instances[0].paths[0].variants.append(
+        InstanceVariant(name="Alternate", dnp=True)
+    )
+    sch.rule_areas.append(RuleArea())
+    sch.labels[0].content = "RENAMED"
+    options = PcbUpdateOptions(leave_variants_and_rule_areas=True)
+    plan = plan_update_pcb_from_schematic(board, sch, options=options)
+    assert not plan.blockers
+    warned = {issue.code for issue in plan.issues if issue.severity == "warning"}
+    assert {"assembly_variants", "rule_area_metadata"} <= warned
+    assert plan.changes
+
+
 def test_library_metadata_updates_independently_of_field_checkbox():
     board, sch = design()
     definition = sch.lib_symbols[0]
@@ -961,6 +979,23 @@ def test_rule_area_component_class_reaches_the_footprint():
     board, sch = rule_area_design()
     result = update_pcb_from_schematic(board, sch)
     assert result.board.footprints[0].component_classes.classes == ["RF"]
+
+
+def test_left_rule_areas_give_no_component_class_and_warn():
+    board, sch = rule_area_design()
+    options = PcbUpdateOptions(leave_variants_and_rule_areas=True)
+    result = update_pcb_from_schematic(board, sch, options=options)
+    assert result.board.footprints[0].component_classes is None
+    warned = {issue.code for issue in result.issues if issue.severity == "warning"}
+    assert "rule_area_metadata" in warned
+
+
+def test_left_rule_areas_keep_the_field_component_class():
+    board, sch = rule_area_design()
+    sch.symbols[0].fields.append(Property(name="Component Class", value="POWER"))
+    options = PcbUpdateOptions(leave_variants_and_rule_areas=True)
+    result = update_pcb_from_schematic(board, sch, options=options)
+    assert result.board.footprints[0].component_classes.classes == ["POWER"]
 
 
 def test_rule_area_outside_the_symbol_adds_no_component_class():

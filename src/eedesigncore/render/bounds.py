@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import math
 import re
+import warnings
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -46,6 +47,10 @@ from eedesigncore.render.traversal import (
     via_layers,
 )
 from eedesigncore.render.vias import DEFAULT_VIA_DIAMETER, via_diameter_mm
+
+
+class UnresolvedPlotTextWarning(UserWarning):
+    """Plot text kept a reference or formula that the reader cannot evaluate."""
 
 
 class UnsupportedPlotContent(ValueError):
@@ -165,7 +170,13 @@ def _shown(entry: RenderItem, raw: str, context: PlotTextContext) -> str:
         scope.update({field.name.upper(): field.value for field in entry.footprint.properties})
     shown = resolve(raw, scope)
     if has_reference(shown):
-        raise UnsupportedPlotContent(f"Unresolved plot text: {shown!r}")
+        # Draw the source text and warn. KiCad also shows an
+        # unknown reference as written. A stop here lost the whole drawing.
+        warnings.warn(
+            f"Plot text not evaluated; drawn as source text: {shown!r}",
+            UnresolvedPlotTextWarning,
+            stacklevel=2,
+        )
     return shown
 
 
@@ -215,7 +226,7 @@ def _text(
     raw = item.value if isinstance(item, Property) else item.content
     shown = _shown(entry, raw, context)
     if context.use_saved_text_cache:
-        cached = saved_text_shapes(item, shown)
+        cached = saved_text_shapes(item, shown, in_footprint=entry.footprint is not None)
         if cached is not None:
             for shape in cached:
                 _path_bounds(extent, shape, 0)
@@ -232,13 +243,17 @@ def _text(
         prepared = item.model_copy(
             update={"value" if isinstance(item, Property) else "content": shown}
         )
-        for shape in pcb_text_shapes(prepared, entry.to_board, 6, font):
+        for shape in pcb_text_shapes(
+            prepared, entry.to_board, 6, font, in_footprint=entry.footprint is not None
+        ):
             _path_bounds(extent, shape, 0)
         return
     prepared = item.model_copy(
         update={"value" if isinstance(item, Property) else "content": shown}
     )
-    for shape in pcb_text_shapes(prepared, entry.to_board, 6, None):
+    for shape in pcb_text_shapes(
+        prepared, entry.to_board, 6, None, in_footprint=entry.footprint is not None
+    ):
         width = shape.stroke_width_mm or 0.0
         pad = to_iu(width / 2) if policy.stroke_mode == "visible_ink" and not shape.filled else 0
         _path_bounds(extent, shape, pad)
@@ -426,6 +441,7 @@ __all__ = [
     "PlotBoundsPolicy",
     "PlotFontRequest",
     "PlotTextContext",
+    "UnresolvedPlotTextWarning",
     "UnsupportedPlotContent",
     "plot_content_bbox",
     "plot_font_requirements",

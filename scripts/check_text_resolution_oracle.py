@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -19,6 +18,7 @@ from eedesigncore import (
     TextResolutionContext,
     resolve_text,
 )
+from eedesigncore.process import run_kicad
 
 
 def main() -> int:
@@ -67,15 +67,7 @@ def main() -> int:
     for key, value in data["variables"].items():
         command.extend(["--define-var", key + "=" + value])
     command.append(str(root / "cases.kicad_sch"))
-    result = subprocess.run(
-        command,
-        env=environment,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=60,
-        check=False,
-    )
+    result = run_kicad(command, env=environment, timeout=60, check=False)
     (root / "command.log").write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode:
         raise RuntimeError(f"KiCad export failed with exit status {result.returncode}.")
@@ -96,14 +88,7 @@ def main() -> int:
         for i, case in enumerate(data["cases"])
     ]
     mismatches = [row for row in rows if not row["expected"] == row["kicad"] == row["file_io"]]
-    version = subprocess.run(
-        [executable, "version"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=10,
-        check=True,
-    ).stdout.strip()
+    version = run_kicad([executable, "version"], timeout=10, check=True).stdout.strip()
     report = {
         "kicad_version": version,
         "cases": len(rows),

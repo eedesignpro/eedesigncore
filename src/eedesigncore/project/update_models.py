@@ -35,6 +35,14 @@ class PcbUpdateOptions(KicadModel):
     # KiCad reports a part it cannot replace or add, keeps the old footprint, and
     # applies the rest (board_netlist_updater.cpp:2156-2180). False blocks instead.
     skip_blocked_parts: bool = False
+    # Carry on past assembly variants and schematic rule areas instead of blocking.
+    # Board and footprint variant data is left as it is, a replaced or added footprint
+    # gets no variant data, and rule-area placement and component classes are not
+    # applied: a footprint gets only its symbol's Component Class field. Each one is
+    # a warning in the plan. By default rule-area component classes apply, as in
+    # KiCad. This option is not dialog parity; it serves a sync check of parts and
+    # pad nets.
+    leave_variants_and_rule_areas: bool = False
 
     @classmethod
     def kicad_dialog(cls, **changes: bool) -> PcbUpdateOptions:
@@ -51,7 +59,7 @@ class PcbUpdateOptions(KicadModel):
             "skip_blocked_parts": True,
         }
         settings.update(changes)
-        return cls(**settings)
+        return cls.model_validate(settings)
 
 
 class SchematicUpdateOptions(KicadModel):

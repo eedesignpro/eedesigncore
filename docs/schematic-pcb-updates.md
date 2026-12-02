@@ -265,6 +265,7 @@ A schematic rule area applies the directive labels on its border, as KiCad 10 do
 A wire, pin, or net label inside takes the area's net classes.
 A symbol whose bounding box touches the area, and every symbol under a sheet that touches it, takes the area's component classes.
 The footprint component classes are the symbol's own Component Class field plus these.
+With `leave_variants_and_rule_areas=True`, each sheet with a rule area gives the warning `rule_area_metadata`, and a footprint takes only the symbol's own Component Class field.
 
 Pins in one jumper group, or pins of one number when duplicate pin numbers are jumpers, join one net, as a wire would.
 Their pads take that net.

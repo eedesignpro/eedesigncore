@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -28,6 +27,7 @@ from eedesigncore import (
     ViewBox,
     render_symbol_svg,
 )
+from eedesigncore.process import run_kicad
 from eedesigncore.render.compare import compare_svg
 
 _NAMESPACE = "{http://www.w3.org/2000/svg}"
@@ -132,10 +132,8 @@ def main() -> int:
         encoding="utf-8",
     )
     cli_output = args.output / "kicad"
-    result = subprocess.run(
+    result = run_kicad(
         [str(args.cli), "sym", "export", "svg", str(source), "-o", str(cli_output)],
-        capture_output=True,
-        text=True,
         timeout=60,
         check=False,
     )

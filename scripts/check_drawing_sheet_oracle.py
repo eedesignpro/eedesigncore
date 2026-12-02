@@ -7,7 +7,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -19,6 +18,7 @@ from eedesigncore import (
     drawing_sheet_graphics,
     render_drawing_sheet_svg,
 )
+from eedesigncore.process import run_kicad
 
 
 def vertices(svg: str) -> list[list[tuple[float, float]]]:
@@ -56,9 +56,7 @@ def main() -> None:
         KICAD_CONFIG_HOME=str(root / "config"),
         KICAD_DOCUMENTS_HOME=str(root / "documents"),
     )
-    version = subprocess.run(
-        [cli, "version"], capture_output=True, text=True, check=True, timeout=30, env=environment
-    ).stdout.strip()
+    version = run_kicad([cli, "version"], check=True, timeout=30, env=environment).stdout.strip()
     results: dict[str, object] = {"kicad_version": version}
     failed = False
     for name in ("geometry", "text"):
@@ -83,7 +81,7 @@ def main() -> None:
             str(root / name),
             str(root / "probe.kicad_sch"),
         ]
-        run = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=60)
+        run = run_kicad(command, env=environment, timeout=60)
         (root / f"{name}-command.log").write_text(run.stdout + run.stderr, encoding="utf-8")
         entry: dict[str, object] = {
             "command": command,

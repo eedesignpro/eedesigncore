@@ -23,6 +23,7 @@ from eedesigncore.common.pcb_family.board_items import (
 )
 from eedesigncore.inspection import DesignInspector
 from eedesigncore.pcb.models import BoardLayer
+from eedesigncore.process import NO_WINDOW
 
 SQUARE = [(0, 0), (10, 0), (10, 10), (0, 10)]
 HOLE = [(3, 3), (7, 3), (7, 7), (3, 7)]
@@ -171,6 +172,7 @@ def test_portable_zone_query_matches_native_and_exports_no_polygons(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(result.stdout) == DesignInspector(document.model_dump(mode="json")).execute(
         "zone_areas"

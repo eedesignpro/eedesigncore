@@ -225,7 +225,10 @@ def test_inject_differing_def_renamed() -> None:
     assert {s.name for s in sch.lib_symbols} == {"Device:R", "R_1"}
     first = sch.symbols[0]
     assert (first.lib_id, first.lib_name) == ("Device:R", None)
-    reloaded = Schematic.from_string(sch.to_string()).symbols[1]
+    # The writer sorts placed symbols by uuid, so find the second one by its uuid.
+    reloaded = next(
+        s for s in Schematic.from_string(sch.to_string()).symbols if s.uuid == placed2.uuid
+    )
     assert (reloaded.lib_id, reloaded.lib_name) == ("Device:R", "R_1")
 
 

@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -22,6 +21,7 @@ from eedesigncore import (
     load_font,
     render_schematic_svg,
 )
+from eedesigncore.process import run_kicad
 
 
 def bounds(svg: str) -> tuple[float, float, float, float]:
@@ -74,7 +74,7 @@ def main() -> None:
         str(root / "svg"),
         str(root / "font.kicad_sch"),
     ]
-    result = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=60)
+    result = run_kicad(command, env=environment, timeout=60)
     (root / "command.log").write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode or result.stderr:
         raise RuntimeError("The native font export failed or reported a diagnostic.")

@@ -86,6 +86,12 @@ def _field(fields: list[Property], name: str) -> str:
     return next((item.value for item in fields if item.name == name), "")
 
 
+def _is_power_flag(placed: PlacedSymbol) -> bool:
+    """A KiCad power flag: the library symbol PWR_FLAG, found by name."""
+    name = (placed.lib_name or placed.lib_id or "").rsplit(":", 1)[-1]
+    return name == "PWR_FLAG"
+
+
 def _canonical_path(value: str | None) -> str | None:
     if not value or not value.startswith("/"):
         return None
@@ -119,6 +125,8 @@ class _Builder:
         self.pins: dict[tuple[str, str], str] = {}
         self.nets: dict[str, str] = {}
         self.no_connects: dict[tuple[str, tuple[int, int]], list[str]] = defaultdict(list)
+        # Power flag occurrences, keyed by (sheet path, symbol uuid), to the record id.
+        self.power_flags: dict[tuple[str, str], str] = {}
 
     def add(
         self,
@@ -182,6 +190,58 @@ class _Builder:
             )
             self.nets[name] = record.id
         return self.nets[name]
+
+    def power_flag_nets(self, hierarchy: SheetHierarchy) -> None:
+        """Name the net each power flag marks, from the schematic wiring.
+
+        A power flag has no footprint, so no board pad gives it a net. The
+        schematic connectivity is resolved once, only when the design has flags.
+        A flag that cannot be resolved gets ``power_flag_net`` None and an issue.
+        """
+        if not self.power_flags:
+            return
+        from eedesigncore.schematic_view.inspection import inspect_schematic_electrical
+
+        try:
+            inspection = inspect_schematic_electrical(
+                hierarchy, document_id="netbom-power-flags", strict=False, drawing=False
+            )
+        except Exception as error:  # noqa: BLE001 - one note, the netbom still builds
+            for record_id in self.power_flags.values():
+                self.document.records[record_id].data["power_flag_net"] = None
+            self.issue(
+                "power_flag_net_unresolved",
+                f"Schematic connectivity for power flags failed: {error}",
+                sorted(self.power_flags.values()),
+            )
+            return
+        found: dict[str, set[str]] = defaultdict(set)
+        for item in inspection.items.values():
+            if item.kind != "pin" or item.parent_item is None:
+                continue
+            parent = inspection.items.get(item.parent_item)
+            source = parent.source if parent is not None else None
+            if source is None or not source.sheet_path or not source.source_uuid:
+                continue
+            record = self.power_flags.get((source.sheet_path.rstrip("/"), source.source_uuid))
+            if record is None:
+                continue
+            for net_id in item.net_ids:
+                net = inspection.nets.get(net_id)
+                if net is not None and net.name:
+                    found[record].add(net.name)
+        for record_id in self.power_flags.values():
+            names = sorted(found.get(record_id, set()))
+            record = self.document.records[record_id]
+            record.data["power_flag_net"] = names[0] if len(names) == 1 else None
+            if len(names) == 1 and names[0] in self.nets:
+                self.link(record_id, "power_flag_nets", self.nets[names[0]], "power_flags")
+            if len(names) != 1:
+                self.issue(
+                    "power_flag_net_unresolved",
+                    "The power flag's net could not be resolved from the schematic.",
+                    [record_id],
+                )
 
     def endpoint(self, component: str, number: str, fallback: str = "") -> str:
         key = component, number if number else "unnumbered:" + fallback
@@ -250,6 +310,7 @@ class _Builder:
                     if footprint.layer == "F.Cu"
                     else "unknown",
                     "assembly": _json(footprint.attributes),
+                    "locked": bool(footprint.locked),
                     **_fields(footprint.properties),
                 },
                 evidence,
@@ -568,12 +629,21 @@ class _Builder:
                         "in_pos_files": placed.in_pos_files,
                     },
                     "instance_variants": variants,
+                    # KiCad's own identifiers: the placed symbol UUID, the sheet path
+                    # that holds it, and the two joined (the occurrence path).
+                    "symbol_uuid": placed.uuid,
+                    "sheet_path": node.kiid_path,
+                    "symbol_path": node.kiid_path.rstrip("/") + "/" + placed.uuid
+                    if placed.uuid
+                    else None,
                     "identity_basis": "uuid" if stable == placed.uuid else "occurrence_index",
                     **_fields(placed.fields),
                 },
                 evidence,
             )
             self.link(sheet_id, "symbols", occurrence.id, "sheet")
+            if placed.uuid and _is_power_flag(placed):
+                self.power_flags[(node.kiid_path.rstrip("/"), placed.uuid)] = occurrence.id
             if stable != placed.uuid:
                 self.issue(
                     "symbol_identity_fallback",
@@ -1061,6 +1131,7 @@ def build_netbom(
         )
     if schematic is not None:
         builder.schematic(schematic)
+        builder.power_flag_nets(schematic)
         if project is None:
             project = schematic.project
     if project is not None:
@@ -1082,7 +1153,8 @@ def build_netbom(
             else "not_supplied",
             details=[
                 "Embedded definitions, instance pin selections, fields, hierarchy, and notes.",
-                "Geometric schematic connectivity is not evaluated.",
+                "Geometric schematic connectivity is evaluated only for the net of each "
+                "power flag.",
             ],
         ),
         "project_settings": NetbomCoverage(

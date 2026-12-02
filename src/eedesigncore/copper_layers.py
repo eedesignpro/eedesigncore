@@ -30,6 +30,7 @@ from eedesigncore.pcb.models import (
     ViaPadstack,
     ViaPadstackLayer,
 )
+from eedesigncore.pcb.physical_stackup import _placeholder_indices, resolve_physical_stackup
 
 _SCALAR_FIELDS = {"layer", "layer_name", "start_layer", "end_layer"}
 _SET_FIELDS = {"layers", "private_layers", "zone_layer_connections"}
@@ -128,6 +129,17 @@ def plan_copper_layer_change(
         for ref in references
         if ref.layer in mapping and mapping[ref.layer] is None
     ]
+    # A generated object (KiCad 10 writes only ``tuning_pattern``) names its own layer, and
+    # KiCad rebuilds its member tracks from its stored settings. A layer change that moves
+    # or removes that layer has no tested migration, so it stays a blocker here. A board
+    # read, a stackup read or a layer change that leaves the layer in place does not need
+    # one: the member tracks are normal tracks in the file.
+    blockers.extend(
+        f"generators[{index}]: generated object on {generator.layer} requires a supported "
+        "generator layer migration."
+        for index, generator in enumerate(board.generators)
+        if generator.layer in mapping and mapping[generator.layer] != generator.layer
+    )
     for index, via in enumerate(board.tracks):
         if not isinstance(via, Via):
             continue
@@ -161,13 +173,59 @@ def _canonical(count: int) -> tuple[str, ...]:
     return ("F.Cu", *(f"In{i}.Cu" for i in range(1, count - 1)), "B.Cu")
 
 
+ZERO_DIELECTRIC_MESSAGE = "dielectric thickness is zero; the board thickness is not set here."
+MICRO_VIA_SPAN_MESSAGE = "micro via spans more than two adjacent copper layers."
+
+
+def _unset_dielectric_rows(stackup: BoardStackup, permitted: frozenset[int]) -> frozenset[int]:
+    """Dielectric rows with zero thickness that only leave the thickness unset.
+
+    KiCad plots and drills a board without dielectric
+    thickness, so a zero dielectric cannot change the copper-layer map. It is a warning
+    when every copper row has a positive thickness. One case still stops: the only zero
+    rows are the dielectric above the second-to-last copper layer. That looks like a
+    partly set omitted-layer pattern, which would change the map.
+    """
+    rows = [
+        (index, layer)
+        for index, layer in enumerate(stackup.layers)
+        if layer.layer_type.lower() in {"copper", "core", "prepreg"}
+    ]
+
+    def zero(layer: object) -> bool:
+        subs = getattr(layer, "sublayers", [])
+        return bool(subs) and all(sub.thickness == 0 for sub in subs)
+
+    def positive(layer: object) -> bool:
+        subs = getattr(layer, "sublayers", [])
+        return bool(subs) and all(
+            sub.thickness is not None and math.isfinite(sub.thickness) and sub.thickness > 0
+            for sub in subs
+        )
+
+    if any(layer.layer_type.lower() == "copper" and not positive(layer) for _, layer in rows):
+        return frozenset()
+    found = frozenset(
+        index
+        for index, layer in rows
+        if layer.layer_type.lower() != "copper" and index not in permitted and zero(layer)
+    )
+    copper = sum(1 for _, layer in rows if layer.layer_type.lower() == "copper")
+    slot_position = 2 * (copper - 2) - 1
+    if copper >= 4 and 0 <= slot_position < len(rows) and found == {rows[slot_position][0]}:
+        return frozenset()
+    return found
+
+
 def _stackup_problems(stackup: BoardStackup, names: tuple[str, ...]) -> list[str]:
     problems = []
+    permitted_zeros = _placeholder_indices(stackup, names)
     copper = tuple(layer.name for layer in stackup.layers if layer.layer_type.lower() == "copper")
     if copper != names:
         problems.append("The stackup must match the planned copper order.")
     seen: set[str] = set()
     structural = []
+    zero_dielectric = _unset_dielectric_rows(stackup, permitted_zeros)
     for index, layer in enumerate(stackup.layers):
         path = f"stackup.layers[{index}]"
         if layer.name in seen:
@@ -176,8 +234,11 @@ def _stackup_problems(stackup: BoardStackup, names: tuple[str, ...]) -> list[str
         kind = layer.layer_type.lower()
         if kind in {"copper", "core", "prepreg"}:
             structural.append(kind == "copper")
-            if not layer.sublayers or any(
-                sub.thickness is None or sub.thickness <= 0 for sub in layer.sublayers
+            if index in zero_dielectric:
+                problems.append(f"{path}: {ZERO_DIELECTRIC_MESSAGE}")
+            elif not layer.sublayers or any(
+                sub.thickness is None or (sub.thickness <= 0 and index not in permitted_zeros)
+                for sub in layer.sublayers
             ):
                 problems.append(f"{path}: supply positive structural thickness.")
         for sub in layer.sublayers:
@@ -195,7 +256,7 @@ def _stackup_problems(stackup: BoardStackup, names: tuple[str, ...]) -> list[str
     return problems
 
 
-def validate_copper_layer_references(board: Board) -> tuple[str, ...]:
+def _validate_native_copper_layer_references(board: Board) -> tuple[str, ...]:
     """Report invalid board references and explicitly unsupported layer-bearing data."""
     names = _names(board)
     problems: list[str] = []
@@ -227,8 +288,6 @@ def validate_copper_layer_references(board: Board) -> tuple[str, ...]:
             problems.append(
                 f"footprints[{index}].stackup: fixed stackup migration is unsupported."
             )
-    if board.generators:
-        problems.append("Generated board objects require a supported generator layer migration.")
     for model, key, path, _owner in _fields(board):
         value = getattr(model, key)
         if _scalar_field(model, key) and isinstance(value, str):
@@ -278,12 +337,29 @@ def validate_copper_layer_references(board: Board) -> tuple[str, ...]:
             problems.append(f"tracks[{index}]: invalid via endpoints.")
             continue
         first, last = (names.index(layer) for layer in via.layers)
-        if first >= last or (via.via_type == "micro" and last - first != 1):
+        if first >= last:
             problems.append(f"tracks[{index}]: invalid via endpoints.")
+        elif via.via_type == "micro" and last - first != 1:
+            problems.append(f"tracks[{index}]: {MICRO_VIA_SPAN_MESSAGE}")
         if via.via_type == "through" and via.layers != ("F.Cu", "B.Cu"):
             problems.append(f"tracks[{index}]: through via must span the outer layers.")
     if board.setup is not None and board.setup.stackup is not None:
         problems.extend(_stackup_problems(board.setup.stackup, names))
+    return tuple(dict.fromkeys(problems))
+
+
+def validate_copper_layer_references(board: Board) -> tuple[str, ...]:
+    """Validate native references and the recognized physical placeholder convention."""
+    problems = list(_validate_native_copper_layer_references(board))
+    if (
+        board.setup
+        and board.setup.stackup
+        and _placeholder_indices(board.setup.stackup, _names(board))
+    ):
+        problems.extend(
+            f"{issue.path}: {issue.message}"
+            for issue in resolve_physical_stackup(board).diagnostics
+        )
     return tuple(dict.fromkeys(problems))
 
 

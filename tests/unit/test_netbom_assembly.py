@@ -17,6 +17,7 @@ from eedesigncore.assembly.models import (
 )
 from eedesigncore.inspection.native import open_inspection, portable_inspection_source
 from eedesigncore.netbom.models import NetbomDocument, NetbomRecord
+from eedesigncore.process import NO_WINDOW
 
 
 def design():
@@ -255,6 +256,7 @@ def test_portable_helper_without_installed_packages(tmp_path: Path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(result.stdout) == item.inspect().execute(
         "system_net", {"instance": "sensor", "name": "SIGNAL"}
@@ -318,6 +320,7 @@ def test_board_query_remains_board_scoped_and_batch_recovers(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     replies = [json.loads(line) for line in result.stdout.splitlines()]
     assert replies[0]["ok"] is False
@@ -402,6 +405,7 @@ def test_comparison_hypotheses_page_raw_names_without_creating_mates(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(result.stdout) == inspector.execute("compare_connectors", query)
 

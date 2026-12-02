@@ -60,9 +60,19 @@ def _root(tmp_path):
     return root
 
 
-def test_no_place_raises():
+def test_no_place_keeps_the_sheet_without_instances():
+    # The call form from before 0.47.0 still works; the caller sets the instances.
+    made = create_subsheet("Power", "power.kicad_sch", at=(0.0, 0.0), size=(40.64, 20.32))
+    assert made.sheet.instances == []
+
+
+@pytest.mark.parametrize(
+    "partial",
+    [{"page": "2"}, {"project_name": "demo", "parent_path": "/x"}, {"parent_path": "/x"}],
+)
+def test_partial_place_raises(partial):
     with pytest.raises(ValueError, match="page number"):
-        create_subsheet("Power", "power.kicad_sch", at=(0.0, 0.0))
+        create_subsheet("Power", "power.kicad_sch", at=(0.0, 0.0), **partial)
 
 
 def test_explicit_place_writes_one_instance():
@@ -75,8 +85,12 @@ def test_explicit_place_writes_one_instance():
 def test_hierarchy_gives_next_page_and_round_trips(tmp_path):
     root = _root(tmp_path)
     made = create_subsheet(
-        "A", "a.kicad_sch", at=(0.0, 0.0),
-        project_name="demo", parent_path=f"/{root.uuid}", page="3",
+        "A",
+        "a.kicad_sch",
+        at=(0.0, 0.0),
+        project_name="demo",
+        parent_path=f"/{root.uuid}",
+        page="3",
     )
     root.sheets.append(made.sheet)
     made.schematic.to_file(tmp_path / "a.kicad_sch")
@@ -100,8 +114,12 @@ def test_parent_file_used_twice_gets_one_entry_per_instance(tmp_path):
     root = _root(tmp_path)
     for index, name in enumerate(("A1", "A2")):
         made = create_subsheet(
-            name, "a.kicad_sch", at=(60.0 * index, 0.0),
-            project_name="demo", parent_path=f"/{root.uuid}", page=str(index + 2),
+            name,
+            "a.kicad_sch",
+            at=(60.0 * index, 0.0),
+            project_name="demo",
+            parent_path=f"/{root.uuid}",
+            page=str(index + 2),
         )
         root.sheets.append(made.sheet)
     made.schematic.to_file(tmp_path / "a.kicad_sch")
@@ -111,9 +129,12 @@ def test_parent_file_used_twice_gets_one_entry_per_instance(tmp_path):
     parent = next(n for n in hierarchy.walk() if n.name == "A1")
     child = create_subsheet("C", "c.kicad_sch", at=(0.0, 0.0), hierarchy=hierarchy, parent=parent)
     [project] = child.sheet.instances
-    expected = [(n.kiid_path, page) for n, page in zip(
-        [n for n in hierarchy.walk() if n.name in ("A1", "A2")], ("4", "5"), strict=True
-    )]
+    expected = [
+        (n.kiid_path, page)
+        for n, page in zip(
+            [n for n in hierarchy.walk() if n.name in ("A1", "A2")], ("4", "5"), strict=True
+        )
+    ]
     assert [(p.path, p.page) for p in project.paths] == expected
 
 

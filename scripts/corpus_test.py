@@ -606,9 +606,15 @@ def main(argv: list[str] | None = None) -> int:
         results = [check_file(f) for f in files]
     else:
         # Import here so a --workers 1 run needs no pool machinery.
+        import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
 
-        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        from eedesigncore.process import windowless_python
+
+        # Workers start from pythonw.exe on Windows, so none opens a console window.
+        context = multiprocessing.get_context("spawn")
+        context.set_executable(windowless_python())
+        with ProcessPoolExecutor(max_workers=args.workers, mp_context=context) as pool:
             results = list(pool.map(check_file, files, chunksize=32))
     elapsed = time.perf_counter() - start
 

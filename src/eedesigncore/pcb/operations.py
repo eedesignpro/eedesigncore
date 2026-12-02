@@ -291,6 +291,7 @@ class InjectedContent(KicadModel):
     target for what it just added.
     """
 
+    uuid_map: dict[str, str] = {}
     footprints: list[Footprint] = []
     drawings: list[PcbDrawItem] = []
     points: list[PcbPoint] = []
@@ -403,10 +404,11 @@ def inject_board(
     if net_map:
         rename_nets(staging, net_map)
 
+    uuid_map: dict[str, str] = {}
     if instance_key is not None:
-        derive_uuids(staging, key=instance_key, namespace=uuid_namespace)
+        derive_uuids(staging, key=instance_key, namespace=uuid_namespace, uuid_map=uuid_map)
     elif regenerate_uuids:
-        generate_uuids(staging, only_missing=False)
+        generate_uuids(staging, only_missing=False, uuid_map=uuid_map)
 
     # An embedded file the copy needs must exist on the target board root, and a
     # name already there is the same file (inject_footprint step 8).
@@ -428,6 +430,7 @@ def inject_board(
     target.targets.extend(staging.targets)
 
     return InjectedContent(
+        uuid_map=uuid_map,
         footprints=staging.footprints,
         drawings=drawings,
         points=staging.points,

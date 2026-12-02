@@ -84,3 +84,5 @@ changed = apply_copper_layer_change(board, plan=plan, stackup=proposed_stackup)
 ```
 
 The caller supplies proposed_stackup. This package does not choose the layer mapping.
+
+See [physical copper construction](physical-copper-construction.md) for the supported odd physical count and native-slot preservation.

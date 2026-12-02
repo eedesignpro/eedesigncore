@@ -8,6 +8,7 @@ from dataclasses import replace
 from eedesigncore.common.escape import unescape_string
 from eedesigncore.common.models import Property, PtsArc, TextAttributes
 from eedesigncore.common.pcb_family.shapes import PcbText
+from eedesigncore.common.pcb_family.transform import upright_draw_angle
 from eedesigncore.common.transform import point_to_iu
 from eedesigncore.render.filled_geometry import (
     difference,
@@ -21,7 +22,9 @@ from eedesigncore.render.text_boxes import line_positions, text_pen
 from eedesigncore.render.traversal import identity_map
 
 
-def saved_text_shapes(item: PcbText | Property, resolved_text: str) -> list[SvgShape] | None:
+def saved_text_shapes(
+    item: PcbText | Property, resolved_text: str, *, in_footprint: bool | None = None
+) -> list[SvgShape] | None:
     """Read saved board-coordinate glyphs from caller-certified unchanged text.
 
     The caller must retain the saved position, size, mirror, style, and footprint
@@ -36,7 +39,9 @@ def saved_text_shapes(item: PcbText | Property, resolved_text: str) -> list[SvgS
         or not cache.polygons
         or item.knockout
         or cache.resolved_text != unescape_string(resolved_text)
-        or not math.isclose((cache.angle - item.angle) % 360, 0, abs_tol=1e-6)
+        or not math.isclose(
+            (cache.angle - upright_draw_angle(item, in_footprint)) % 360, 0, abs_tol=1e-6
+        )
     ):
         return None
     if not item.visible or not attrs.visible:
@@ -58,12 +63,23 @@ def pcb_text_shapes(
     font: object | None,
     *,
     use_saved_cache: bool = False,
+    in_footprint: bool | None = None,
 ) -> list[SvgShape]:
     if use_saved_cache:
-        cached = saved_text_shapes(item, item.content if isinstance(item, PcbText) else item.value)
+        cached = saved_text_shapes(
+            item,
+            item.content if isinstance(item, PcbText) else item.value,
+            in_footprint=in_footprint,
+        )
         if cached is not None:
             return cached
-    item = item.model_copy(update={"position": to_board(item.position)})
+    # Draw at KiCad's draw angle: a footprint text stored at 180 degrees reads upright.
+    item = item.model_copy(
+        update={
+            "position": to_board(item.position),
+            "angle": upright_draw_angle(item, in_footprint),
+        }
+    )
     to_board = identity_map
     attrs = item.attributes or TextAttributes()
     if not item.visible or not attrs.visible:

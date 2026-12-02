@@ -269,6 +269,30 @@ def keep_upright(item: object) -> None:
     attributes.justify_v = _FLIPPED_V.get(attributes.justify_v, attributes.justify_v)
 
 
+def upright_draw_angle(item: object, in_footprint: bool | None = None) -> float:
+    """Return the angle KiCad draws a text at, from its stored angle.
+
+    Source: ``PCB_TEXT::GetDrawRotation`` (``pcbnew/pcb_text.cpp:219-238``, KiCad 10).
+    A footprint text or field that keeps upright (no ``(unlocked yes)``) is drawn at
+    its angle folded into (-90, 90] degrees, so it never reads upside down. Any
+    other text is drawn at its angle in [0, 360). The stored angle is not changed,
+    and the justification is not swapped: KiCad draws the folded angle about the
+    same anchor. A footprint field (``Property``) is always a footprint text. A
+    ``PcbText`` loaded from a board is a footprint text when it has a type, because
+    board ``gr_text`` has none. *in_footprint* overrides that when the caller knows.
+    """
+    angle = float(getattr(item, "angle", 0.0) or 0.0)
+    if in_footprint is None:
+        in_footprint = isinstance(item, Property) or bool(getattr(item, "text_type", ""))
+    if not in_footprint or getattr(item, "unlocked", False):
+        return normalize_angle(angle)
+    while angle > 90.0:
+        angle -= 180.0
+    while angle <= -90.0:
+        angle += 180.0
+    return angle
+
+
 def rotate_item(item: object, rotation: Rotation) -> None:
     """Rotate an item that lives in BOARD coordinates: points, angles, cache.
 
@@ -300,6 +324,7 @@ __all__ = [
     "keep_upright",
     "rotate_item",
     "turn_angles",
+    "upright_draw_angle",
     "BOARD_FRAME_TYPES",
     "PointTransform",
     "move_item",

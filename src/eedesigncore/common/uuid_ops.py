@@ -143,7 +143,9 @@ def strip_uuids(obj: BaseModel, *, group_aware: bool = True) -> None:
                     setattr(model, field, None)
 
 
-def generate_uuids(obj: BaseModel, *, only_missing: bool = True) -> None:
+def generate_uuids(
+    obj: BaseModel, *, only_missing: bool = True, uuid_map: dict[str, str] | None = None
+) -> None:
     """Inject fresh uuid4 values in place (ADR-019 point 5).
 
     With ``only_missing=True`` (default) a fresh uuid is minted only where one is
@@ -177,6 +179,8 @@ def generate_uuids(obj: BaseModel, *, only_missing: bool = True) -> None:
                     remap[old] = new
                 setattr(model, field, new)
     _remap_members(models, remap)
+    if uuid_map is not None:
+        uuid_map.update(remap)
 
 
 def derive_uuids(
@@ -184,6 +188,7 @@ def derive_uuids(
     *,
     key: str,
     namespace: UUID = DERIVED_UUID_NAMESPACE,
+    uuid_map: dict[str, str] | None = None,
 ) -> None:
     """Replace every uuid in *obj* with one derived from it and *key*, in place.
 
@@ -221,3 +226,5 @@ def derive_uuids(
                 remap[old] = new
                 setattr(model, field, new)
     _remap_members(models, remap)
+    if uuid_map is not None:
+        uuid_map.update(remap)

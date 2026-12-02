@@ -27,8 +27,15 @@ def signature(value: BaseModel) -> str:
 
 
 def validate_inputs(
-    board: Board, source: Schematic | SheetHierarchy, issues: list[DesignUpdateIssue]
+    board: Board,
+    source: Schematic | SheetHierarchy,
+    issues: list[DesignUpdateIssue],
+    *,
+    leave_variants_and_rule_areas: bool = False,
 ) -> None:
+    """Add input issues. *leave_variants_and_rule_areas* makes the variant and
+    rule-area issues warnings: the update leaves that data as it is."""
+    lenient = leave_variants_and_rule_areas
     if any(fp.uuid is None for fp in board.footprints):
         issue(issues, "missing_footprint_uuid", "Every board footprint needs a UUID.")
     if any(count > 1 for count in Counter(fp.uuid for fp in board.footprints).values()):
@@ -37,7 +44,10 @@ def validate_inputs(
         issue(
             issues,
             "assembly_variants",
-            "Assembly variant updates need explicit variant selection.",
+            "Board assembly variant data is left as it is."
+            if lenient
+            else "Assembly variant updates need explicit variant selection.",
+            warning=lenient,
         )
     for path, document, sheet in sources(source):
         if any(
@@ -52,6 +62,15 @@ def validate_inputs(
                 "instance_unit_geometry",
                 "The saved occurrence unit differs from the placed symbol unit.",
                 document,
+            )
+        # Rule areas apply by default, as in KiCad. The lenient option leaves them out.
+        if sheet.rule_areas and lenient:
+            issue(
+                issues,
+                "rule_area_metadata",
+                "Rule-area population and component classes are not applied.",
+                document,
+                warning=True,
             )
         if any(symbol.uuid is None for symbol in sheet.symbols) or any(
             count > 1 for count in Counter(symbol.uuid for symbol in sheet.symbols).values()
@@ -71,8 +90,11 @@ def validate_inputs(
             issue(
                 issues,
                 "assembly_variants",
-                "Schematic assembly variants need explicit variant selection.",
+                "Schematic assembly variants are not applied to the board."
+                if lenient
+                else "Schematic assembly variants need explicit variant selection.",
                 document,
+                warning=lenient,
             )
 
 

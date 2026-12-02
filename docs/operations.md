@@ -939,15 +939,20 @@ a REST server. eedesigncore reads it the way KiCad 10 does
 `load_library_symbols` and `iter_library_records` all accept `HTTP` rows.
 
 ```python
+from pathlib import Path
+
 import eedesigncore as e
 
+project = Path(".")
 table = e.resolve_lib_table("sym", project_dir=project)
-symbol = e.find_symbol(table, "JLCPCB:C11702__1")
 
 # Every definition a schematic names, KiCad and HTTP rows alike, for an update.
-load = e.load_library_symbols(e.load_hierarchy(project / "board.kicad_pro"), table)
+load = e.load_library_symbols(e.load_hierarchy(project / "project.kicad_pro"), table)
 load.symbols   # library id -> Symbol; pass as library_symbols
 load.missing   # library id -> reason
+
+# One part of an HTTP library row, by its library id:
+# symbol = e.find_symbol(table, "JLCPCB:C11702__1")
 ```
 
 Each part names a base symbol (`symbolIdStr`) in another library row. The
@@ -1824,3 +1829,13 @@ See [text resolution](text-resolution.md) for sheet selection, runtime providers
 
 See [schematic and PCB updates](schematic-pcb-updates.md) for both high-level operations.
 The existing selected-footprint update API keeps its original behavior.
+
+## File edit example
+
+```python
+from eedesigncore import Footprint
+
+fp = Footprint.from_file("C_0402_1005Metric.kicad_mod")
+fp.properties[0].value = "C99"
+fp.to_file("C_0402_1005Metric.kicad_mod")
+```

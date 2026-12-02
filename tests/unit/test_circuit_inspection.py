@@ -16,6 +16,7 @@ from eedesigncore.assembly import (
     ConnectorPinPair,
 )
 from eedesigncore.inspection import DesignInspector
+from eedesigncore.process import NO_WINDOW
 
 
 def circuit_document():
@@ -222,12 +223,14 @@ def test_portable_circuit_and_output_budget(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(normal.stdout) == inspector().execute("circuit", inputs)
     bounded = subprocess.run(
         command + ["circuit", "--inputs", json.dumps(inputs), "--max-output-bytes", "1024"],
         capture_output=True,
         text=True,
+        creationflags=NO_WINDOW,
     )
     assert bounded.returncode == 2
     assert not bounded.stdout
@@ -242,6 +245,7 @@ def test_portable_circuit_and_output_budget(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     replies = [json.loads(line) for line in batch.stdout.splitlines()]
     assert not replies[0]["ok"]
@@ -270,6 +274,7 @@ def test_portable_assembly_circuit_matches_installed(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     assert json.loads(result.stdout) == item.inspect().execute("circuit", inputs)
 
@@ -328,6 +333,7 @@ def test_portable_command_help_needs_no_input_or_site_packages(tmp_path):
         capture_output=True,
         text=True,
         check=True,
+        creationflags=NO_WINDOW,
     )
     for word in ("circuit", "pads", "--batch", "--max-output-bytes", "usage"):
         assert word in result.stdout

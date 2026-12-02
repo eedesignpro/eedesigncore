@@ -120,17 +120,6 @@ def test_wire_disconnection_changes_pin_groups():
     )
 
 
-def test_rule_area_class_coverage_is_partial():
-    from eedesigncore import Schematic
-
-    sheet = Schematic.from_file(
-        Path(__file__).parents[1] / "fixtures" / "sch" / "t3b_rule_area.kicad_sch"
-    )
-    result = inspect(sheet)
-    assert result.class_coverage == "partial"
-    assert any("Rule-area" in issue for issue in result.class_issues)
-
-
 def test_snapshot_json_round_trip():
     from eedesigncore import SchematicElectricalSnapshot
 

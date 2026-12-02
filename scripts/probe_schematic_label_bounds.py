@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import subprocess
 from collections import Counter
 from pathlib import Path
 from uuid import uuid4
@@ -23,6 +22,7 @@ from eedesigncore import (
     prepare_schematic_view,
     resolve_document_text,
 )
+from eedesigncore.process import run_kicad
 
 
 def main() -> None:
@@ -83,8 +83,7 @@ def main() -> None:
             )
         )
         project.to_file(folder / "probe.kicad_pro")
-        subprocess.run(
-            [
+        run_kicad([
                 executable,
                 "sch",
                 "export",
@@ -93,11 +92,7 @@ def main() -> None:
                 "--output",
                 str(folder / "svg"),
                 str(folder / "probe.kicad_sch"),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
+            ], check=True)
         texts = [
             element.text
             for element in ElementTree.parse(folder / "svg/probe.svg").iter()

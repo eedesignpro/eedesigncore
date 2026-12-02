@@ -363,10 +363,10 @@ class HttpLibraryConnection:
         if direct is not None and direct.name == name:
             return direct, None
         found: tuple[HttpPart, HttpCategory | None] | None = None
-        for category in self.categories():
-            for listed in self.category_parts(category):
+        for each in self.categories():
+            for listed in self.category_parts(each):
                 if listed.name == name:
-                    found = (listed, category)
+                    found = (listed, each)
         if found is None:
             return None
         listed, category = found

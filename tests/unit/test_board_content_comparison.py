@@ -248,3 +248,54 @@ def test_zone_vertices_and_saved_fill_remain_content(field: str) -> None:
     result = compare_content(before, after)
     assert not result.equal
     assert all(field in change.path for change in result.changes)
+
+
+def test_unique_board_properties_ignore_insertion_order_without_mutation():
+    before = Board(
+        properties=[Property(name="Z", value="last"), Property(name="A", value="first")]
+    )
+    after = before.model_copy(deep=True)
+    after.properties.reverse()
+    assert compare_content(before, after).equal
+    assert content_signature(before).startswith("kicad-content-v2:sha256:")
+    assert [item.name for item in before.properties] == ["Z", "A"]
+    after.properties[0].value = "changed"
+    assert not compare_content(before, after).equal
+
+
+def test_duplicate_board_property_names_retain_order_and_count():
+    before = Board(
+        properties=[Property(name="A", value="first"), Property(name="A", value="last")]
+    )
+    after = before.model_copy(deep=True)
+    after.properties.reverse()
+    assert not compare_content(before, after).equal
+    after.properties = before.properties[:1]
+    assert not compare_content(before, after).equal
+
+
+def test_footprint_properties_remain_ordered_and_keep_signature_version():
+    before = Footprint(
+        properties=[Property(name="Z", value="last"), Property(name="A", value="first")]
+    )
+    after = before.model_copy(deep=True)
+    after.properties.reverse()
+    assert not compare_content(before, after).equal
+    assert content_signature(before).startswith("kicad-content-v1:sha256:")
+
+
+def test_added_construction_property_survives_native_save_comparison():
+    fixture = (
+        Path(__file__).parents[1] / "fixtures/pcb/odd_physical_layers/odd_physical_five.kicad_pcb"
+    )
+    if not fixture.exists():
+        pytest.skip("the odd physical layer fixture is not in this copy")
+    board = Board.from_file(fixture)
+    # Isolate property ordering from native pad-default normalization.
+    board = Board.from_string(board.to_string())
+    board.properties.append(Property(name="PCB_CONSTRUCTION_TYPE", value="RIGID_FLEX"))
+    saved = Board.from_string(board.to_string())
+    assert [p.name for p in saved.properties] == sorted(p.name for p in board.properties)
+    assert compare_content(board, saved).equal
+    saved.properties[-1].value += "changed"
+    assert not compare_content(board, saved).equal

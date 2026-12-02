@@ -13,6 +13,7 @@ from eedesigncore.mod.models import DrillInfo, Footprint, FootprintPlacement, Pa
 from eedesigncore.pcb.models import Board, BoardLayer
 from eedesigncore.render.bounds import (
     PlotBoundsPolicy,
+    UnresolvedPlotTextWarning,
     UnsupportedPlotContent,
     plot_content_bbox,
 )
@@ -77,13 +78,19 @@ def test_hidden_values_and_resolved_reference() -> None:
     assert box.width > 1
 
 
-def test_unsupported_font_and_unresolved_text_raise() -> None:
-    for text in [
-        PcbText(content="${MISSING}"),
-        PcbText(content="T", attributes=TextAttributes(font_face="Arial")),
-    ]:
-        with pytest.raises(UnsupportedPlotContent):
-            plot_content_bbox(Board(drawings=[text]), ["F.SilkS"], policy=POLICY)
+def test_unsupported_font_raises() -> None:
+    text = PcbText(content="T", attributes=TextAttributes(font_face="Arial"))
+    with pytest.raises(UnsupportedPlotContent):
+        plot_content_bbox(Board(drawings=[text]), ["F.SilkS"], policy=POLICY)
+
+
+def test_unresolved_text_is_drawn_as_source_text_with_a_warning() -> None:
+    for content in ["${MISSING}", "@{if(0==1,{dblquote}{dblquote},{dblquote}X {dblquote})}S"]:
+        with pytest.warns(UnresolvedPlotTextWarning):
+            box = plot_content_bbox(
+                Board(drawings=[PcbText(content=content)]), ["F.SilkS"], policy=POLICY
+            )
+        assert box is not None and box.width > 1
 
 
 def test_padstack_uses_only_selected_layer() -> None:
